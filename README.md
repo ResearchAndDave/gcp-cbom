@@ -1,6 +1,7 @@
 # `gcp-cbom` — Google Cloud Control-Plane CBOM Generator
 
 [![CI](https://github.com/ResearchAndDave/gcp-cbom/actions/workflows/ci.yml/badge.svg)](https://github.com/ResearchAndDave/gcp-cbom/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 `gcp-cbom` is a read-only Go CLI that discovers cryptographic assets across a Google Cloud **project, folder, or entire GCP Organization** via **Cloud Asset Inventory (CAI)** and emits a deterministic **OWASP CycloneDX 1.6 CBOM** (`cryptoProperties` + dependency graph) with Post-Quantum Cryptography (PQC) risk summaries, per-project breakdowns, self-contained Tufte HTML reports, and workload CBOM merging.
 
@@ -174,3 +175,9 @@ Findings (4):
 go vet ./...
 go test -race -v ./...
 ```
+
+---
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
