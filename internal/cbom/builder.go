@@ -1,0 +1,348 @@
+package cbom
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"time"
+
+	cdx "github.com/CycloneDX/cyclonedx-go"
+	"github.com/ResearchAndDave/cbom-generator/internal/catalog"
+	"github.com/google/uuid"
+)
+
+const (
+	CycloneDX16Schema = "http://cyclonedx.org/schema/bom-1.6.schema.json"
+
+	PropQuantumStatus = "gcp:cbom:quantum-status"
+	PropAssetType     = "gcp:asset-type"
+)
+
+// Builder accumulates CycloneDX 1.6 cryptographic components and dependency edges
+// with deterministic BOMRef deduplication and sorted serialization.
+type Builder struct {
+	components       map[string]cdx.Component
+	stubRefs         map[string]bool
+	unnamedComps     []cdx.Component
+	deps             map[string]map[string]struct{}
+	nowFunc          func() time.Time
+	serialNumberFunc func() string
+}
+
+// NewBuilder constructs a fresh CBOM Builder.
+func NewBuilder() *Builder {
+	return &Builder{
+		components: make(map[string]cdx.Component),
+		stubRefs:   make(map[string]bool),
+		deps:       make(map[string]map[string]struct{}),
+		nowFunc:    func() time.Time { return time.Now().UTC() },
+		serialNumberFunc: func() string {
+			return "urn:uuid:" + uuid.NewString()
+		},
+	}
+}
+
+// EnsureAlgorithm registers a normalized cryptographic algorithm component if not already present
+// and returns its canonical BOMRef.
+func (b *Builder) EnsureAlgorithm(spec catalog.AlgorithmSpec) string {
+	if spec.BomRef == "" {
+		return ""
+	}
+	if _, exists := b.components[spec.BomRef]; exists && !b.stubRefs[spec.BomRef] {
+		return spec.BomRef
+	}
+
+	algProps := &cdx.CryptoAlgorithmProperties{
+		Primitive:              spec.Primitive,
+		ParameterSetIdentifier: spec.ParameterSetIdentifier,
+		AlgorithmFamily:        spec.AlgorithmFamily,
+		Curve:                  spec.Curve,
+		Mode:                   spec.Mode,
+		Padding:                spec.Padding,
+	}
+	if len(spec.CryptoFunctions) > 0 {
+		fns := append([]cdx.CryptoFunction(nil), spec.CryptoFunctions...)
+		algProps.CryptoFunctions = &fns
+	}
+	if spec.ClassicalSecurityLevel > 0 {
+		c := spec.ClassicalSecurityLevel
+		algProps.ClassicalSecurityLevel = &c
+	}
+	q := spec.NistQuantumSecurityLevel
+	algProps.NistQuantumSecurityLevel = &q
+
+	var props []cdx.Property
+	if spec.QuantumStatus != "" {
+		props = append(props, cdx.Property{Name: PropQuantumStatus, Value: spec.QuantumStatus})
+	}
+
+	comp := cdx.Component{
+		BOMRef: spec.BomRef,
+		Type:   cdx.ComponentTypeCryptographicAsset,
+		Name:   spec.Name,
+		CryptoProperties: &cdx.CryptoProperties{
+			AssetType:           cdx.CryptoAssetTypeAlgorithm,
+			OID:                 spec.OID,
+			AlgorithmProperties: algProps,
+		},
+	}
+	if len(props) > 0 {
+		comp.Properties = &props
+	}
+
+	b.UpsertComponent(comp)
+	return spec.BomRef
+}
+
+// UpsertComponent inserts or updates a component. If BOMRef is empty, it is appended
+// without key-based deduplication.
+func (b *Builder) UpsertComponent(c cdx.Component) {
+	if c.BOMRef == "" {
+		b.unnamedComps = append(b.unnamedComps, c)
+		return
+	}
+	if existing, exists := b.components[c.BOMRef]; exists && !b.stubRefs[c.BOMRef] {
+		mergedProps := mergeProperties(existing.Properties, c.Properties)
+		c.Properties = mergedProps
+		if c.CryptoProperties == nil && existing.CryptoProperties != nil {
+			c.CryptoProperties = existing.CryptoProperties
+		}
+		if c.Description == "" {
+			c.Description = existing.Description
+		}
+		if c.Version == "" {
+			c.Version = existing.Version
+		}
+	}
+	b.components[c.BOMRef] = c
+	delete(b.stubRefs, c.BOMRef)
+}
+
+// EnsureStubComponent inserts a placeholder component only if BOMRef is not already registered.
+// A subsequent UpsertComponent with the same BOMRef replaces the stub cleanly.
+func (b *Builder) EnsureStubComponent(bomRef, name string, compType cdx.ComponentType, props []cdx.Property) {
+	if bomRef == "" {
+		return
+	}
+	if _, exists := b.components[bomRef]; exists {
+		return
+	}
+	c := cdx.Component{
+		BOMRef: bomRef,
+		Type:   compType,
+		Name:   name,
+	}
+	if len(props) > 0 {
+		p := append([]cdx.Property(nil), props...)
+		c.Properties = &p
+	}
+	b.components[bomRef] = c
+	b.stubRefs[bomRef] = true
+}
+
+// AddDependency records a directed dependency edge fromRef -> toRef.
+func (b *Builder) AddDependency(fromRef, toRef string) {
+	if fromRef == "" || toRef == "" || fromRef == toRef {
+		return
+	}
+	targets, ok := b.deps[fromRef]
+	if !ok {
+		targets = make(map[string]struct{})
+		b.deps[fromRef] = targets
+	}
+	targets[toRef] = struct{}{}
+}
+
+// Build finalizes a deterministic CycloneDX 1.6 BOM.
+func (b *Builder) Build(scope, toolVersion string) *cdx.BOM {
+	if scope == "" {
+		scope = "gcp-environment"
+	}
+	if toolVersion == "" {
+		toolVersion = "dev"
+	}
+
+	refs := make([]string, 0, len(b.components))
+	for ref := range b.components {
+		refs = append(refs, ref)
+	}
+	sort.Strings(refs)
+
+	comps := make([]cdx.Component, 0, len(refs)+len(b.unnamedComps))
+	for _, ref := range refs {
+		c := b.components[ref]
+		sortProperties(c.Properties)
+		comps = append(comps, c)
+	}
+	for _, c := range b.unnamedComps {
+		sortProperties(c.Properties)
+		comps = append(comps, c)
+	}
+
+	depRefs := make([]string, 0, len(b.deps))
+	for ref := range b.deps {
+		depRefs = append(depRefs, ref)
+	}
+	sort.Strings(depRefs)
+
+	deps := make([]cdx.Dependency, 0, len(depRefs))
+	for _, ref := range depRefs {
+		targets := make([]string, 0, len(b.deps[ref]))
+		for t := range b.deps[ref] {
+			targets = append(targets, t)
+		}
+		sort.Strings(targets)
+		tCopy := targets
+		deps = append(deps, cdx.Dependency{
+			Ref:          ref,
+			Dependencies: &tCopy,
+		})
+	}
+
+	toolComp := cdx.Component{
+		Type:    cdx.ComponentTypeApplication,
+		Name:    "gcp-cbom",
+		Version: toolVersion,
+	}
+	scopeComp := cdx.Component{
+		BOMRef: scope,
+		Type:   cdx.ComponentTypePlatform,
+		Name:   scope,
+	}
+
+	bom := &cdx.BOM{
+		JSONSchema:   CycloneDX16Schema,
+		BOMFormat:    cdx.BOMFormat,
+		SpecVersion:  cdx.SpecVersion1_6,
+		SerialNumber: b.serialNumberFunc(),
+		Version:      1,
+		Metadata: &cdx.Metadata{
+			Timestamp: b.nowFunc().UTC().Format(time.RFC3339),
+			Tools: &cdx.ToolsChoice{
+				Components: &[]cdx.Component{toolComp},
+			},
+			Component: &scopeComp,
+		},
+		Components:   &comps,
+		Dependencies: &deps,
+	}
+	return bom
+}
+
+// ResolveProjectIDs rewrites numeric "gcp:project" properties to human-readable
+// project IDs using index (projectNumber -> projectID), preserving "gcp:project-number".
+func (b *Builder) ResolveProjectIDs(index map[string]string) {
+	if len(index) == 0 {
+		return
+	}
+	for ref, comp := range b.components {
+		proj := GetProperty(comp, "gcp:project")
+		if proj == "" {
+			continue
+		}
+		if resolved, ok := index[proj]; ok && resolved != "" && resolved != proj {
+			SetProperty(&comp, "gcp:project-number", proj)
+			SetProperty(&comp, "gcp:project", resolved)
+			sortProperties(comp.Properties)
+			b.components[ref] = comp
+		}
+	}
+}
+
+// EncodeJSON writes bom as formatted CycloneDX 1.6 JSON.
+// It uses Encode directly instead of EncodeVersion because cyclonedx-go v0.12.0's
+// SpecVersion converter omits ComponentTypeCryptographicAsset and downgrades it to "application".
+func EncodeJSON(bom *cdx.BOM, w io.Writer) error {
+	if bom == nil {
+		return fmt.Errorf("cannot encode nil BOM")
+	}
+	out := *bom
+	out.BOMFormat = cdx.BOMFormat
+	out.SpecVersion = cdx.SpecVersion1_6
+	if out.JSONSchema == "" {
+		out.JSONSchema = CycloneDX16Schema
+	}
+	enc := cdx.NewBOMEncoder(w, cdx.BOMFileFormatJSON).
+		SetPretty(true).
+		SetEscapeHTML(false)
+	if err := enc.Encode(&out); err != nil {
+		return fmt.Errorf("encode CycloneDX 1.6 JSON: %w", err)
+	}
+	return nil
+}
+
+// DecodeJSON reads a CycloneDX JSON document into a BOM struct.
+func DecodeJSON(r io.Reader) (*cdx.BOM, error) {
+	bom := cdx.NewBOM()
+	if err := cdx.NewBOMDecoder(r, cdx.BOMFileFormatJSON).Decode(bom); err != nil {
+		return nil, fmt.Errorf("decode CycloneDX JSON: %w", err)
+	}
+	return bom, nil
+}
+
+// GetProperty returns the value of a named property on a Component, or "".
+func GetProperty(c cdx.Component, name string) string {
+	if c.Properties == nil {
+		return ""
+	}
+	for _, p := range *c.Properties {
+		if p.Name == name {
+			return p.Value
+		}
+	}
+	return ""
+}
+
+// SetProperty sets or updates a property on a Component.
+func SetProperty(c *cdx.Component, name, value string) {
+	if c == nil || name == "" {
+		return
+	}
+	if c.Properties == nil {
+		props := []cdx.Property{{Name: name, Value: value}}
+		c.Properties = &props
+		return
+	}
+	for i := range *c.Properties {
+		if (*c.Properties)[i].Name == name {
+			(*c.Properties)[i].Value = value
+			return
+		}
+	}
+	*c.Properties = append(*c.Properties, cdx.Property{Name: name, Value: value})
+}
+
+func mergeProperties(a, b *[]cdx.Property) *[]cdx.Property {
+	if a == nil && b == nil {
+		return nil
+	}
+	seen := make(map[string]cdx.Property)
+	addAll := func(ps *[]cdx.Property) {
+		if ps == nil {
+			return
+		}
+		for _, p := range *ps {
+			seen[p.Name+"\x00"+p.Value] = p
+		}
+	}
+	addAll(a)
+	addAll(b)
+	out := make([]cdx.Property, 0, len(seen))
+	for _, p := range seen {
+		out = append(out, p)
+	}
+	sortProperties(&out)
+	return &out
+}
+
+func sortProperties(ps *[]cdx.Property) {
+	if ps == nil || len(*ps) <= 1 {
+		return
+	}
+	sort.Slice(*ps, func(i, j int) bool {
+		if (*ps)[i].Name != (*ps)[j].Name {
+			return (*ps)[i].Name < (*ps)[j].Name
+		}
+		return (*ps)[i].Value < (*ps)[j].Value
+	})
+}

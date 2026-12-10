@@ -1,0 +1,216 @@
+package main
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/ResearchAndDave/cbom-generator/internal/cbom"
+	"github.com/ResearchAndDave/cbom-generator/internal/collectors"
+)
+
+func TestCLIScanSummaryMergeAndGate(t *testing.T) {
+	tmpDir := t.TempDir()
+	outCBOM := filepath.Join(tmpDir, "gcp-cbom.json")
+	fixtureNDJSON := filepath.Join("..", "..", "testdata", "cai_export.ndjson")
+	workloadCBOM := filepath.Join("..", "..", "testdata", "workload_cbom.json")
+
+	// 1. Scan offline CAI NDJSON export (multi-project + non-CMEK filtering + Tufte HTML)
+	scanHTML := filepath.Join(tmpDir, "scan-report.html")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"scan", "--input", fixtureNDJSON, "-o", outCBOM, "--html", scanHTML, "--summary"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("scan failed with code %d: %s", code, stderr.String())
+	}
+	scanHTMLBytes := mustReadFile(t, scanHTML)
+	if !strings.Contains(string(scanHTMLBytes), "<!DOCTYPE html>") || strings.Contains(string(scanHTMLBytes), "ZgotmplZ") {
+		t.Fatalf("invalid Tufte HTML generated from scan --html")
+	}
+	sumOut := stdout.String()
+	for _, want := range []string{
+		"GCP CBOM Summary",
+		"filtered non-CMEK: 2",
+		"Breakdown by GCP Project:",
+		"golden-path-demo",
+		"payments-prod",
+	} {
+		if !strings.Contains(sumOut, want) {
+			t.Fatalf("expected summary output to contain %q:\n%s", want, sumOut)
+		}
+	}
+
+	// Verify emitted JSON header & expected components/edges
+	bom, err := readBOM(outCBOM, nil)
+	if err != nil {
+		t.Fatalf("readBOM failed: %v", err)
+	}
+	if bom.BOMFormat != "CycloneDX" {
+		t.Fatalf("unexpected bomFormat: %s", bom.BOMFormat)
+	}
+
+	var rawMap map[string]any
+	if err := json.Unmarshal(mustReadFile(t, outCBOM), &rawMap); err != nil {
+		t.Fatalf("unmarshal json: %v", err)
+	}
+	if rawMap["specVersion"] != "1.6" {
+		t.Fatalf("expected specVersion 1.6, got %v", rawMap["specVersion"])
+	}
+	if strings.Contains(sumOut, "\n  123456 ") {
+		t.Fatalf("expected numeric project 123456 to resolve to golden-path-demo:\n%s", sumOut)
+	}
+	for _, rc := range rawMap["components"].([]any) {
+		cm := rc.(map[string]any)
+		if cm["cryptoProperties"] != nil && cm["type"] != "cryptographic-asset" {
+			t.Fatalf("expected cryptographic component %v to have type cryptographic-asset, got %v", cm["bom-ref"], cm["type"])
+		}
+	}
+
+	hasImplicitTLS := false
+	hasMLDSA := false
+	hasKMS := false
+	hasSQLTLS := false
+	hasLogBucket := false
+	for _, c := range *bom.Components {
+		if c.BOMRef == "//storage.googleapis.com/golden-path-demo-sensitive-bucket" {
+			if got := cbom.GetProperty(c, "gcp:project"); got != "golden-path-demo" {
+				t.Fatalf("expected bucket gcp:project to resolve to golden-path-demo, got %q", got)
+			}
+		}
+		if c.BOMRef == collectors.ImplicitDefaultTLSBomRef {
+			hasImplicitTLS = true
+		}
+		if c.BOMRef == "alg:ml-dsa-65" {
+			hasMLDSA = true
+		}
+		if cbom.GetProperty(c, cbom.PropAssetType) == "cloudkms.googleapis.com/CryptoKeyVersion" {
+			hasKMS = true
+		}
+		if c.BOMRef == "//sqladmin.googleapis.com/projects/golden-path-demo/instances/orders-pg#tls" {
+			hasSQLTLS = true
+		}
+		if c.BOMRef == "//logging.googleapis.com/projects/golden-path-demo/locations/global/buckets/audit-logs" {
+			hasLogBucket = true
+		}
+		if strings.Contains(c.BOMRef, "unencrypted-scratch-disk") || strings.Contains(c.BOMRef, "public-assets") {
+			t.Fatalf("non-CMEK resource %q should have been filtered out", c.BOMRef)
+		}
+	}
+	if !hasImplicitTLS || !hasMLDSA || !hasKMS || !hasSQLTLS || !hasLogBucket {
+		t.Fatalf("missing expected assets: implicitTLS=%v mldsa=%v kms=%v sqlTLS=%v logBucket=%v",
+			hasImplicitTLS, hasMLDSA, hasKMS, hasSQLTLS, hasLogBucket)
+	}
+
+	// 2. Scan split directory with gzipped shard and verify identical component count
+	shardDir := filepath.Join(tmpDir, "shards")
+	if err := os.MkdirAll(shardDir, 0o755); err != nil {
+		t.Fatalf("mkdir shards: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(mustReadFile(t, fixtureNDJSON))), "\n")
+	if err := os.WriteFile(filepath.Join(shardDir, "01.ndjson"), []byte(strings.Join(lines[:10], "\n")+"\n"), 0o600); err != nil {
+		t.Fatalf("write shard 1: %v", err)
+	}
+	gzFile, err := os.Create(filepath.Join(shardDir, "02.ndjson.gz"))
+	if err != nil {
+		t.Fatalf("create shard 2: %v", err)
+	}
+	gz := gzip.NewWriter(gzFile)
+	_, _ = gz.Write([]byte(strings.Join(lines[10:], "\n") + "\n"))
+	_ = gz.Close()
+	_ = gzFile.Close()
+
+	dirOutCBOM := filepath.Join(tmpDir, "dir-cbom.json")
+	stdout.Reset()
+	stderr.Reset()
+	dirCode := run([]string{"scan", "--input", shardDir, "-o", dirOutCBOM}, &stdout, &stderr)
+	if dirCode != 0 {
+		t.Fatalf("dir scan failed with code %d: %s", dirCode, stderr.String())
+	}
+	dirBOM, err := readBOM(dirOutCBOM, nil)
+	if err != nil {
+		t.Fatalf("readBOM dir failed: %v", err)
+	}
+	if len(*dirBOM.Components) != len(*bom.Components) {
+		t.Fatalf("shard dir component count %d != single file %d", len(*dirBOM.Components), len(*bom.Components))
+	}
+
+	// 3. Policy gate --fail-on weak should exit 2 on fixture
+	stdout.Reset()
+	stderr.Reset()
+	gateCode := run([]string{"scan", "--input", fixtureNDJSON, "-o", filepath.Join(tmpDir, "gated.json"), "--fail-on", "weak"}, &stdout, &stderr)
+	if gateCode != 2 {
+		t.Fatalf("expected exit code 2 for --fail-on weak, got %d (stderr: %s)", gateCode, stderr.String())
+	}
+
+	// 4. Summary subcommand
+	stdout.Reset()
+	stderr.Reset()
+	sumCode := run([]string{"summary", "--input", outCBOM}, &stdout, &stderr)
+	if sumCode != 0 {
+		t.Fatalf("summary failed with code %d: %s", sumCode, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Legacy VPN IKEv1") || !strings.Contains(stdout.String(), "TLS Default Fallback") {
+		t.Fatalf("expected IKEv1 and TLS Default Fallback findings in summary:\n%s", stdout.String())
+	}
+
+	// 5. Merge subcommand
+	mergedPath := filepath.Join(tmpDir, "merged.json")
+	stdout.Reset()
+	stderr.Reset()
+	mergeCode := run([]string{"merge", "-o", mergedPath, outCBOM, workloadCBOM}, &stdout, &stderr)
+	if mergeCode != 0 {
+		t.Fatalf("merge failed with code %d: %s", mergeCode, stderr.String())
+	}
+	mergedBOM, err := readBOM(mergedPath, nil)
+	if err != nil {
+		t.Fatalf("readBOM merged failed: %v", err)
+	}
+	foundWorkload := false
+	for _, c := range *mergedBOM.Components {
+		if c.BOMRef == "container:payment-api:openssl-conf" {
+			foundWorkload = true
+		}
+	}
+	if !foundWorkload {
+		t.Fatalf("merged CBOM missing workload component")
+	}
+
+	// 6. Report subcommand
+	standaloneHTML := filepath.Join(tmpDir, "standalone-report.html")
+	stdout.Reset()
+	stderr.Reset()
+	repCode := run([]string{"report", "--input", outCBOM, "--title", "Fixture CBOM Report", "-o", standaloneHTML}, &stdout, &stderr)
+	if repCode != 0 {
+		t.Fatalf("report failed with code %d: %s", repCode, stderr.String())
+	}
+	repBytes := mustReadFile(t, standaloneHTML)
+	if !strings.Contains(string(repBytes), "<title>Fixture CBOM Report</title>") || strings.Contains(string(repBytes), "ZgotmplZ") {
+		t.Fatalf("invalid Tufte HTML generated from report subcommand")
+	}
+
+	// 7. Org flag validation errors
+	for _, badArgs := range [][]string{
+		{"scan", "--input", fixtureNDJSON, "--export-gcs", "gs://bkt/prefix"},
+		{"scan", "--scope", "organizations/999", "--export-gcs", "https://bad/uri"},
+		{"scan", "--scope", "organizations/999", "--cleanup-export"},
+		{"scan", "--input", fixtureNDJSON, "--html", "-"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if got := run(badArgs, &stdout, &stderr); got != 1 {
+			t.Fatalf("expected exit code 1 for args %v, got %d", badArgs, got)
+		}
+	}
+}
+
+func mustReadFile(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	return b
+}

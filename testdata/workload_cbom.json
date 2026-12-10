@@ -1,0 +1,55 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:11111111-2222-4333-8444-555555555555",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-10T10:00:00Z",
+    "component": {
+      "type": "container",
+      "name": "us-central1-docker.pkg.dev/golden-path-demo/app-repo/payment-api:latest"
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "alg:aes-256-gcm",
+      "type": "cryptographic-asset",
+      "name": "AES-256-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.1.46",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "parameterSetIdentifier": "256",
+          "mode": "gcm"
+        }
+      }
+    },
+    {
+      "bom-ref": "container:payment-api:openssl-conf",
+      "type": "cryptographic-asset",
+      "name": "OpenSSL TLS Config (/etc/ssl/openssl.cnf)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3"
+        }
+      },
+      "properties": [
+        {
+          "name": "gcp:cbom:quantum-status",
+          "value": "quantum-vulnerable"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "container:payment-api:openssl-conf",
+      "dependsOn": [
+        "alg:aes-256-gcm"
+      ]
+    }
+  ]
+}

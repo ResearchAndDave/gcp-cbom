@@ -1,0 +1,5 @@
+bin/
+*.cbom.json
+!testdata/*.json
+reports/
+.DS_Store
