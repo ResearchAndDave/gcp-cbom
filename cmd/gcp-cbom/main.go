@@ -10,10 +10,10 @@ import (
 	"time"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	"github.com/ResearchAndDave/cbom-generator/internal/cbom"
-	"github.com/ResearchAndDave/cbom-generator/internal/collectors"
-	"github.com/ResearchAndDave/cbom-generator/internal/report"
-	"github.com/ResearchAndDave/cbom-generator/internal/source"
+	"github.com/ResearchAndDave/gcp-cbom/internal/cbom"
+	"github.com/ResearchAndDave/gcp-cbom/internal/collectors"
+	"github.com/ResearchAndDave/gcp-cbom/internal/report"
+	"github.com/ResearchAndDave/gcp-cbom/internal/source"
 )
 
 var version = "0.2.0-org"

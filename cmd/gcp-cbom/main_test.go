@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ResearchAndDave/cbom-generator/internal/cbom"
-	"github.com/ResearchAndDave/cbom-generator/internal/collectors"
+	"github.com/ResearchAndDave/gcp-cbom/internal/cbom"
+	"github.com/ResearchAndDave/gcp-cbom/internal/collectors"
 )
 
 func TestCLIScanSummaryMergeAndGate(t *testing.T) {

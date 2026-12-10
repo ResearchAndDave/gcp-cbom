@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "The following files are not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race -count=1 ./...
+
+      - name: Build cross-platform archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+
+          build_tar() {
+            local goos="$1"
+            local goarch="$2"
+            local stage_dir
+            stage_dir="$(mktemp -d)"
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+              go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "${stage_dir}/gcp-cbom" ./cmd/gcp-cbom
+            cp README.md "${stage_dir}/README.md"
+            tar -czf "dist/gcp-cbom_${VERSION}_${goos}_${goarch}.tar.gz" -C "${stage_dir}" gcp-cbom README.md
+            rm -rf "${stage_dir}"
+          }
+
+          build_tar linux amd64
+          build_tar linux arm64
+          build_tar darwin amd64
+          build_tar darwin arm64
+
+          stage_win="$(mktemp -d)"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+            go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
+            -o "${stage_win}/gcp-cbom.exe" ./cmd/gcp-cbom
+          cp README.md "${stage_win}/README.md"
+          (cd "${stage_win}" && zip -q "${GITHUB_WORKSPACE}/dist/gcp-cbom_${VERSION}_windows_amd64.zip" gcp-cbom.exe README.md)
+          rm -rf "${stage_win}"
+
+          (cd dist && sha256sum *.tar.gz *.zip > checksums.txt)
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/*.tar.gz dist/*.zip dist/checksums.txt \
+            --title "gcp-cbom ${GITHUB_REF_NAME}" \
+            --generate-notes

@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	"github.com/ResearchAndDave/cbom-generator/internal/catalog"
-	"github.com/ResearchAndDave/cbom-generator/internal/cbom"
-	"github.com/ResearchAndDave/cbom-generator/internal/source"
+	"github.com/ResearchAndDave/gcp-cbom/internal/catalog"
+	"github.com/ResearchAndDave/gcp-cbom/internal/cbom"
+	"github.com/ResearchAndDave/gcp-cbom/internal/source"
 )
 
 const assetTypeVPNTunnel = "compute.googleapis.com/VpnTunnel"

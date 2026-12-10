@@ -7,7 +7,7 @@ import (
 	"time"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	"github.com/ResearchAndDave/cbom-generator/internal/catalog"
+	"github.com/ResearchAndDave/gcp-cbom/internal/catalog"
 	"github.com/google/uuid"
 )
 

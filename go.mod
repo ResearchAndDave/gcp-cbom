@@ -1,4 +1,4 @@
-module github.com/ResearchAndDave/cbom-generator
+module github.com/ResearchAndDave/gcp-cbom
 
 go 1.26.0
 
