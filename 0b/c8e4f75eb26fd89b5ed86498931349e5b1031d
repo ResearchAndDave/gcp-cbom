@@ -1,0 +1,37 @@
+go.sum
+  s_436fdd1bd885e7::t_ccaebf970264cf 1-147
+internal/catalog/algorithms.go
+  s_436fdd1bd885e7::t_fe77dfd05b0b16 1-379
+internal/catalog/catalog_test.go
+  s_436fdd1bd885e7::t_37a151f6dfa3c7 1-66
+internal/catalog/tls.go
+  s_436fdd1bd885e7::t_845c210863f48e 1-164
+internal/cbom/merge.go
+  s_436fdd1bd885e7::t_34c7fe60fc29ad 1-37
+internal/source/cai.go
+  s_436fdd1bd885e7::t_30b154bdf8a1c1 1-122
+internal/source/export.go
+  s_436fdd1bd885e7::t_7676ab00fd2e8f 1-145
+internal/source/gcs.go
+  s_436fdd1bd885e7::t_15159d9235505f 1-81
+internal/source/ndjson.go
+  s_436fdd1bd885e7::t_ede5e04cf4fc26 1-332
+testdata/workload_cbom.json
+  s_436fdd1bd885e7::t_f815cd3cb318a5 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0bc8e4f75eb26fd89b5ed86498931349e5b1031d",
+  "prompts": {},
+  "sessions": {
+    "s_436fdd1bd885e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bac3649c-c6a8-4873-94de-8dc3a92301e1",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
