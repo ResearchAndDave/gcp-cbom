@@ -1,0 +1,20 @@
+.github/workflows/ci.yml
+  h_bbcf7730ff5268 1-51
+internal/catalog/algorithms.go
+  h_bbcf7730ff5268 46,53,60,67,74,81,88
+internal/catalog/tls.go
+  h_bbcf7730ff5268 14-16
+internal/collectors/pki.go
+  h_bbcf7730ff5268 18-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f5db725d82d150f1b0789248cab07bcd131f5f48",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
