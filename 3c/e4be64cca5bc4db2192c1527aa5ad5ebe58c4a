@@ -1,0 +1,16 @@
+CONTRIBUTING.md
+  h_bbcf7730ff5268 1-52
+SECURITY.md
+  h_bbcf7730ff5268 1-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3ce4be64cca5bc4db2192c1527aa5ad5ebe58c4a",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
