@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	assetTypeComputeSSLCert   = "compute.googleapis.com/SslCertificate"
-	assetTypeCertManagerCert  = "certificatemanager.googleapis.com/Certificate"
-	assetTypePrivateCA        = "privateca.googleapis.com/CertificateAuthority"
-	assetTypePrivateCACert    = "privateca.googleapis.com/Certificate"
+	assetTypeComputeSSLCert  = "compute.googleapis.com/SslCertificate"
+	assetTypeCertManagerCert = "certificatemanager.googleapis.com/Certificate"
+	assetTypePrivateCA       = "privateca.googleapis.com/CertificateAuthority"
+	assetTypePrivateCACert   = "privateca.googleapis.com/Certificate"
 )
 
 // PKICollector inventories Compute SSL Certificates, Certificate Manager Certificates,
