@@ -1,0 +1,16 @@
+LICENSE
+  h_bbcf7730ff5268 1-202
+README.md
+  h_bbcf7730ff5268 4,178-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ffa1217b3451ba98cb40cba8649950f894056224",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
