@@ -1,0 +1,55 @@
+.github/workflows/release.yml
+  s_436fdd1bd885e7::t_b703a1dd58b71d 1-83
+README.md
+  s_436fdd1bd885e7::t_731e05e5dbc32d 3-4,50-56
+cmd/gcp-cbom/main.go
+  s_436fdd1bd885e7::t_846ffdea7d2b85 13-16
+cmd/gcp-cbom/main_test.go
+  s_436fdd1bd885e7::t_238ee27281d1ba 12-13
+go.mod
+  s_436fdd1bd885e7::t_b4452fef0f499c 1
+internal/cbom/builder.go
+  s_436fdd1bd885e7::t_9fea4e10dc3a2e 10
+internal/cbom/cbom_test.go
+  s_436fdd1bd885e7::t_d51ab18234dc15 10
+internal/collectors/cmek.go
+  s_436fdd1bd885e7::t_57b0a5b744b091 7-8
+internal/collectors/collector.go
+  s_436fdd1bd885e7::t_a3bb0a5f2f75a1 9-10
+internal/collectors/collectors_test.go
+  s_436fdd1bd885e7::t_df64ae16b55799 16-18
+internal/collectors/kms.go
+  s_436fdd1bd885e7::t_d2cdc66cde26f4 8-10
+internal/collectors/pki.go
+  s_436fdd1bd885e7::t_e4493f085d033d 12-14
+internal/collectors/sql.go
+  s_436fdd1bd885e7::t_afb3145029be2a 9-11
+internal/collectors/tls.go
+  s_436fdd1bd885e7::t_a9912945a540bc 8-10
+internal/collectors/vpn.go
+  s_436fdd1bd885e7::t_ceb1dad6738201 7-9
+internal/report/html.go
+  s_436fdd1bd885e7::t_92fa446af17fcd 15-16
+internal/report/html_test.go
+  s_436fdd1bd885e7::t_495f98bdf90fae 9-11
+internal/report/summary.go
+  s_436fdd1bd885e7::t_a10fb8f75677b3 11-13
+internal/report/summary_test.go
+  s_436fdd1bd885e7::t_c878533f0badd6 9-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2fbb4dfe0c6af11502a3b9f7fa971e2786825c85",
+  "prompts": {},
+  "sessions": {
+    "s_436fdd1bd885e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bac3649c-c6a8-4873-94de-8dc3a92301e1",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
