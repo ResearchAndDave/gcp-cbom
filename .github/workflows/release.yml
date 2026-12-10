@@ -53,8 +53,8 @@ jobs:
             CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
               go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
               -o "${stage_dir}/gcp-cbom" ./cmd/gcp-cbom
-            cp README.md "${stage_dir}/README.md"
-            tar -czf "dist/gcp-cbom_${VERSION}_${goos}_${goarch}.tar.gz" -C "${stage_dir}" gcp-cbom README.md
+            cp README.md LICENSE "${stage_dir}/"
+            tar -czf "dist/gcp-cbom_${VERSION}_${goos}_${goarch}.tar.gz" -C "${stage_dir}" gcp-cbom README.md LICENSE
             rm -rf "${stage_dir}"
           }
 
@@ -67,8 +67,8 @@ jobs:
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
             go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
             -o "${stage_win}/gcp-cbom.exe" ./cmd/gcp-cbom
-          cp README.md "${stage_win}/README.md"
-          (cd "${stage_win}" && zip -q "${GITHUB_WORKSPACE}/dist/gcp-cbom_${VERSION}_windows_amd64.zip" gcp-cbom.exe README.md)
+          cp README.md LICENSE "${stage_win}/"
+          (cd "${stage_win}" && zip -q "${GITHUB_WORKSPACE}/dist/gcp-cbom_${VERSION}_windows_amd64.zip" gcp-cbom.exe README.md LICENSE)
           rm -rf "${stage_win}"
 
           (cd dist && sha256sum *.tar.gz *.zip > checksums.txt)
