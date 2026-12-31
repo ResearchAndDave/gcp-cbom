@@ -1,0 +1,24 @@
+name: Feature request
+description: Propose a new GCP asset collector, PQC/CNSA rule, CLI flag, or report enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What cryptographic visibility, PQC/CNSA 2.0 check, or GCP control-plane asset gap are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed design
+      description: Describe the GCP Cloud Asset Inventory assetType, CycloneDX 1.6 cryptoProperties mapping, or CLI behavior you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatives or additional context
+      description: Any relevant GCP API documentation, NIST/NSA guidance, or sample sanitized JSON schema.
