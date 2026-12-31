@@ -357,8 +357,8 @@
 <header>
   <h1>Sample GCP Organization — Cryptographic Bill of Materials</h1>
   <p class="subtitle">
-    Scope <code>offline:testdata/cai_export.ndjson</code> &middot; CycloneDX 1.6 &middot; Generated 2026-12-10T17:34:52Z
-    &middot; Serial <code>urn:uuid:4edb5df5-f97f-458b-b5c2-40ffbb722a90</code>
+    Scope <code>offline:testdata/cai_export.ndjson</code> &middot; CycloneDX 1.6 &middot; Generated 2026-12-31T03:11:20Z
+    &middot; Serial <code>urn:uuid:a6dd046a-59a5-44a3-a445-650448637faf</code>
   </p>
 </header>
 
@@ -394,8 +394,12 @@
       <span class="stat-lbl">Unknown</span>
     </div>
     <div class="stat-item">
-      <span class="stat-val">4</span>
+      <span class="stat-val">9</span>
       <span class="stat-lbl">Actionable Findings</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-val status-safe">3</span>
+      <span class="stat-lbl">CNSA 2.0 Compliant</span>
     </div>
   </div>
 
@@ -446,7 +450,7 @@
         <td class="num status-vuln">9</td>
         <td class="num status-weak">1</td>
         <td class="num">10</td>
-        <td class="num">3</td>
+        <td class="num">7</td>
         <td>
           
           <svg viewBox="0 0 120 10" width="120" height="10" aria-hidden="true">
@@ -466,7 +470,7 @@
         <td class="num status-vuln">3</td>
         <td class="num status-weak">0</td>
         <td class="num">0</td>
-        <td class="num">1</td>
+        <td class="num">2</td>
         <td>
           
           <svg viewBox="0 0 120 10" width="120" height="10" aria-hidden="true">
@@ -487,10 +491,10 @@
 <h2>2. Cryptographic Algorithms &amp; Primitives</h2>
 
 <p>
-  Deduplicated cryptographic primitives referenced across keys, certificates, and policies, classified by classical strength and NIST Post-Quantum Cryptography (PQC) security level.
-  <span class="sidenote-number"></span><span class="sidenote">NIST Quantum Security Levels: <code>L0</code> indicates algorithms broken by Shor's algorithm (RSA/ECDSA/Ed25519) or below 128-bit symmetric security; <code>L1</code>–<code>L5</code> reflect post-quantum collision/search resistance (AES-256 maps to <code>L1</code> under Grover search bounds; ML-DSA-65 / ML-KEM-768 map to <code>L3</code>).</span>
+  Deduplicated cryptographic primitives referenced across keys, certificates, and policies, classified by classical strength, NIST Post-Quantum Cryptography (PQC) security level, and NSA CNSA 2.0 readiness.
+  <span class="sidenote-number"></span><span class="sidenote">NIST Quantum Security Levels: <code>L0</code> indicates algorithms broken by Shor's algorithm (RSA/ECDSA/Ed25519) or below 128-bit symmetric security; <code>L1</code>&ndash;<code>L5</code> reflect post-quantum security (AES-256 maps to <code>L1</code>; ML-DSA-65 / ML-KEM-768 map to <code>L3</code>; ML-DSA-87 / ML-KEM-1024 map to <code>L5</code>). Under NSA Advisory <code>PP-26-4956</code> (Dec 2026), CNSA 2.0 mandates <code>AES-256</code>, <code>SHA-384/512</code>, <code>ML-KEM-1024</code>, and <code>ML-DSA-87</code>.</span>
 </p>
-<div class="table-wrap">
+<div class="table-wrap wide">
   <table>
     <thead>
       <tr>
@@ -501,6 +505,7 @@
         <th class="num">Classical</th>
         <th class="num">NIST PQC</th>
         <th>Status</th>
+        <th>CNSA 2.0</th>
         <th class="num">Refs</th>
       </tr>
     </thead>
@@ -514,6 +519,7 @@
         <td class="num">128</td>
         <td class="num">L0</td>
         <td class="status-vuln">quantum-vulnerable</td>
+        <td class="status-vuln">non-compliant</td>
         <td class="num">2</td>
       </tr>
       
@@ -525,6 +531,7 @@
         <td class="num">256</td>
         <td class="num">L1</td>
         <td class="status-safe">quantum-safe</td>
+        <td class="status-safe">compliant</td>
         <td class="num">1</td>
       </tr>
       
@@ -536,6 +543,7 @@
         <td class="num">128</td>
         <td class="num">L0</td>
         <td class="status-vuln">quantum-vulnerable</td>
+        <td class="status-vuln">non-compliant</td>
         <td class="num">1</td>
       </tr>
       
@@ -547,6 +555,7 @@
         <td class="num">192</td>
         <td class="num">L3</td>
         <td class="status-safe">quantum-safe</td>
+        <td class="status-vuln">non-compliant</td>
         <td class="num">1</td>
       </tr>
       
@@ -558,6 +567,7 @@
         <td class="num">112</td>
         <td class="num">L0</td>
         <td class="status-vuln">quantum-vulnerable</td>
+        <td class="status-vuln">non-compliant</td>
         <td class="num">1</td>
       </tr>
       
@@ -569,6 +579,7 @@
         <td class="num">112</td>
         <td class="num">L0</td>
         <td class="status-vuln">quantum-vulnerable</td>
+        <td class="status-vuln">non-compliant</td>
         <td class="num">1</td>
       </tr>
       
@@ -580,6 +591,7 @@
         <td class="num">112</td>
         <td class="num">L0</td>
         <td class="status-vuln">quantum-vulnerable</td>
+        <td class="status-vuln">non-compliant</td>
         <td class="num">1</td>
       </tr>
       
@@ -796,7 +808,7 @@
         <td>Certificate Manager</td>
         <td><code>—</code></td>
         <td><code>2027-06-01</code></td>
-        <td class="num">172d</td>
+        <td class="num">151d</td>
         <td class="status-unk">unknown</td>
       </tr>
       
@@ -806,7 +818,7 @@
         <td>Compute SSL Cert</td>
         <td><code>CN=api.example.com,O=GoldenPath</code></td>
         <td><code>2028-12-09</code></td>
-        <td class="num">729d</td>
+        <td class="num">709d</td>
         <td class="status-vuln">quantum-vulnerable</td>
       </tr>
       
@@ -816,7 +828,7 @@
         <td>Private CA</td>
         <td><code>CN=GoldenPath Root CA,O=GoldenPath</code></td>
         <td><code>2036-12-07</code></td>
-        <td class="num">3649d</td>
+        <td class="num">3629d</td>
         <td class="status-vuln">quantum-vulnerable</td>
       </tr>
       
@@ -850,7 +862,7 @@
         <td>TLS</td>
         <td><code>1.2</code></td>
         <td class="num">9</td>
-        <td><code>RESTRICTED</code></td>
+        <td><code>RESTRICTED, pqcKex=DEFAULT</code></td>
         <td class="status-vuln">quantum-vulnerable</td>
       </tr>
       
@@ -883,7 +895,7 @@
         <td>TLS</td>
         <td><code>1.2</code></td>
         <td class="num">9</td>
-        <td><code>MODERN</code></td>
+        <td><code>MODERN, pqcKex=DEFAULT</code></td>
         <td class="status-vuln">quantum-vulnerable</td>
       </tr>
       
@@ -905,7 +917,7 @@
         <td>TLS</td>
         <td><code>1.0</code></td>
         <td class="num">17</td>
-        <td><code>COMPATIBLE (implicit default)</code></td>
+        <td><code>COMPATIBLE, pqcKex=DEFAULT (implicit default)</code></td>
         <td class="status-weak">weak-or-deprecated</td>
       </tr>
       
@@ -917,7 +929,7 @@
 <h2>6. Prioritized Findings</h2>
 
 <p>
-  Cryptographic risks and post-quantum migration candidates ordered by severity.
+  Cryptographic risks, protocol downgrades, and post-quantum / CNSA 2.0 migration candidates ordered by severity (aligned with NSA Advisory <code>PP-26-4956</code>).
 </p>
 
 <div class="finding-item">
@@ -940,6 +952,15 @@
 
 <div class="finding-item">
   <div>
+    <span class="sev-med">MEDIUM</span> &mdash; <strong>PQC CA Migration</strong>: Private CA uses quantum-vulnerable classical cryptography; plan PQC-ready CA and root-of-trust migration (NSA PP-26-4956 Action #3)
+  </div>
+  <div class="finding-meta">
+    Project <code>golden-path-demo</code> &middot; Resource <code>//privateca.googleapis.com/projects/golden-path-demo/locations/us-central1/caPools/internal-pool/certificateAuthorities/root-ca</code>
+  </div>
+</div>
+
+<div class="finding-item">
+  <div>
     <span class="sev-med">MEDIUM</span> &mdash; <strong>PQC Migration Candidate</strong>: Active KMS version uses quantum-vulnerable algorithm RSA_SIGN_PSS_2048_SHA256 (2 dependent references)
   </div>
   <div class="finding-meta">
@@ -953,6 +974,42 @@
   </div>
   <div class="finding-meta">
     Project <code>payments-prod</code> &middot; Resource <code>//cloudkms.googleapis.com/projects/payments-prod/locations/us-east1/keyRings/pay-ring/cryptoKeys/signing-ecdsa/cryptoKeyVersions/1</code>
+  </div>
+</div>
+
+<div class="finding-item">
+  <div>
+    <span class="sev-med">MEDIUM</span> &mdash; <strong>TLS 1.3 Not Enforced</strong>: SslPolicy profile=RESTRICTED permits classical TLS 1.2 fallback (minTLS=1.2); NSA PP-26-4956 advises migrating TLS services to TLS 1.3 with PQC key exchange
+  </div>
+  <div class="finding-meta">
+    Project <code>golden-path-demo</code> &middot; Resource <code>//compute.googleapis.com/projects/golden-path-demo/global/sslPolicies/prod-restricted-tls12</code>
+  </div>
+</div>
+
+<div class="finding-item">
+  <div>
+    <span class="sev-med">MEDIUM</span> &mdash; <strong>TLS 1.3 Not Enforced</strong>: SslPolicy profile=MODERN permits classical TLS 1.2 fallback (minTLS=1.2); NSA PP-26-4956 advises migrating TLS services to TLS 1.3 with PQC key exchange
+  </div>
+  <div class="finding-meta">
+    Project <code>payments-prod</code> &middot; Resource <code>//compute.googleapis.com/projects/payments-prod/global/sslPolicies/payments-modern-tls12</code>
+  </div>
+</div>
+
+<div class="finding-item">
+  <div>
+    <span class="sev-low">LOW</span> &mdash; <strong>CNSA 2.0 Parameter Gap</strong>: Active KMS version uses PQ_SIGN_ML_DSA_65 (quantum-safe, but below NSA CNSA 2.0 requirements: AES-256 / SHA-384&#43; / ML-KEM-1024 / ML-DSA-87)
+  </div>
+  <div class="finding-meta">
+    Project <code>golden-path-demo</code> &middot; Resource <code>//cloudkms.googleapis.com/projects/golden-path-demo/locations/us-central1/keyRings/app-ring/cryptoKeys/pqc-signing-mldsa/cryptoKeyVersions/1</code>
+  </div>
+</div>
+
+<div class="finding-item">
+  <div>
+    <span class="sev-low">LOW</span> &mdash; <strong>PQC Certificate Migration</strong>: X.509 certificate uses quantum-vulnerable classical signature or public key (NSA PP-26-4956 Action #4)
+  </div>
+  <div class="finding-meta">
+    Project <code>golden-path-demo</code> &middot; Resource <code>//compute.googleapis.com/projects/golden-path-demo/global/sslCertificates/api-example-cert</code>
   </div>
 </div>
 

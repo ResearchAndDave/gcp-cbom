@@ -48,6 +48,9 @@ type Summary struct {
 	QuantumVulnerable int
 	WeakOrDeprecated  int
 	UnknownStatus     int
+	CNSA2Compliant    int
+	CNSA2NonCompliant int
+	CNSA2Unknown      int
 	ByProject         []ProjectSummary
 	Findings          []Finding
 }
@@ -68,6 +71,11 @@ func (s Summary) HasWeakOrDeprecated() bool {
 // HasVulnerableOrWeak returns true if any quantum-vulnerable or weak/deprecated assets exist.
 func (s Summary) HasVulnerableOrWeak() bool {
 	return s.HasWeakOrDeprecated() || s.QuantumVulnerable > 0
+}
+
+// HasNonCNSA2 returns true if any active assets are non-compliant with NSA CNSA 2.0 or weak/quantum-vulnerable.
+func (s Summary) HasNonCNSA2() bool {
+	return s.CNSA2NonCompliant > 0 || s.HasVulnerableOrWeak()
 }
 
 // Summarize inspects a CycloneDX CBOM and produces a Summary with PQC counts and findings.
@@ -158,6 +166,15 @@ func Summarize(bom *cdx.BOM) Summary {
 				default:
 					s.UnknownStatus++
 				}
+
+				switch cbom.GetProperty(c, cbom.PropCNSA2Status) {
+				case catalog.CNSA2StatusCompliant:
+					s.CNSA2Compliant++
+				case catalog.CNSA2StatusNonCompliant:
+					s.CNSA2NonCompliant++
+				default:
+					s.CNSA2Unknown++
+				}
 			}
 
 			compFindings := componentFindings(c, proj, qStatus, isDestroyed, reverseDeps)
@@ -233,6 +250,27 @@ func componentFindings(c cdx.Component, proj, qStatus string, isDestroyed bool, 
 				}
 			}
 		}
+		if pp.Type == cdx.CryptoProtocolTypeTLS && assetType == "compute.googleapis.com/SslPolicy" && cbom.GetProperty(c, "gcp:tls:implicit-default") != "true" {
+			if cbom.GetProperty(c, "gcp:tls:post-quantum-key-exchange") == "DEFERRED" {
+				out = append(out, Finding{
+					Severity: "HIGH",
+					Category: "PQC Key Exchange Deferred",
+					Project:  proj,
+					Resource: c.BOMRef,
+					Detail:   "SslPolicy explicitly sets postQuantumKeyExchange=DEFERRED, disabling X25519MLKEM768 hybrid PQC key exchange (NSA PP-26-4956 Action #2)",
+				})
+			}
+			if qStatus == catalog.QuantumStatusVulnerable && pp.Version == "1.2" {
+				out = append(out, Finding{
+					Severity: "MEDIUM",
+					Category: "TLS 1.3 Not Enforced",
+					Project:  proj,
+					Resource: c.BOMRef,
+					Detail: fmt.Sprintf("SslPolicy profile=%s permits classical TLS 1.2 fallback (minTLS=%s); NSA PP-26-4956 advises migrating TLS services to TLS 1.3 with PQC key exchange",
+						cbom.GetProperty(c, "gcp:tls:profile"), pp.Version),
+				})
+			}
+		}
 		if pp.Type == cdx.CryptoProtocolTypeIKE && pp.Version == "1" {
 			out = append(out, Finding{
 				Severity: "HIGH",
@@ -273,10 +311,28 @@ func componentFindings(c cdx.Component, proj, qStatus string, isDestroyed bool, 
 				Resource: c.BOMRef,
 				Detail:   "Certificate uses weak signature or short public key (e.g. SHA-1 / MD5 / RSA < 2048)",
 			})
+		} else if qStatus == catalog.QuantumStatusVulnerable {
+			if assetType == "privateca.googleapis.com/CertificateAuthority" {
+				out = append(out, Finding{
+					Severity: "MEDIUM",
+					Category: "PQC CA Migration",
+					Project:  proj,
+					Resource: c.BOMRef,
+					Detail:   "Private CA uses quantum-vulnerable classical cryptography; plan PQC-ready CA and root-of-trust migration (NSA PP-26-4956 Action #3)",
+				})
+			} else {
+				out = append(out, Finding{
+					Severity: "LOW",
+					Category: "PQC Certificate Migration",
+					Project:  proj,
+					Resource: c.BOMRef,
+					Detail:   "X.509 certificate uses quantum-vulnerable classical signature or public key (NSA PP-26-4956 Action #4)",
+				})
+			}
 		}
 	}
 
-	// Active Cloud KMS key version with weak or quantum-vulnerable algorithm
+	// Active Cloud KMS key version with weak, quantum-vulnerable, or non-CNSA-2.0 algorithm
 	if assetType == "cloudkms.googleapis.com/CryptoKeyVersion" && !isDestroyed {
 		alg := cbom.GetProperty(c, "gcp:kms:algorithm")
 		dependents := len(reverseDeps[c.BOMRef])
@@ -297,6 +353,16 @@ func componentFindings(c cdx.Component, proj, qStatus string, isDestroyed bool, 
 				Resource: c.BOMRef,
 				Detail:   fmt.Sprintf("Active KMS version uses quantum-vulnerable algorithm %s (%d dependent references)", alg, dependents),
 			})
+		case catalog.QuantumStatusSafe:
+			if cbom.GetProperty(c, cbom.PropCNSA2Status) == catalog.CNSA2StatusNonCompliant {
+				out = append(out, Finding{
+					Severity: "LOW",
+					Category: "CNSA 2.0 Parameter Gap",
+					Project:  proj,
+					Resource: c.BOMRef,
+					Detail:   fmt.Sprintf("Active KMS version uses %s (quantum-safe, but below NSA CNSA 2.0 requirements: AES-256 / SHA-384+ / ML-KEM-1024 / ML-DSA-87)", alg),
+				})
+			}
 		}
 	}
 
@@ -363,6 +429,11 @@ func FormatText(s Summary, w io.Writer) {
 	fmt.Fprintf(w, "  quantum-vulnerable:  %d\n", s.QuantumVulnerable)
 	fmt.Fprintf(w, "  weak-or-deprecated:  %d\n", s.WeakOrDeprecated)
 	fmt.Fprintf(w, "  unknown:             %d\n", s.UnknownStatus)
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "CNSA 2.0 Readiness (NSA PP-26-4956):")
+	fmt.Fprintf(w, "  compliant:           %d\n", s.CNSA2Compliant)
+	fmt.Fprintf(w, "  non-compliant:       %d\n", s.CNSA2NonCompliant)
+	fmt.Fprintf(w, "  unknown:             %d\n", s.CNSA2Unknown)
 
 	if len(s.ByProject) > 0 {
 		fmt.Fprintln(w, "")

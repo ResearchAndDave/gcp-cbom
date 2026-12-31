@@ -397,6 +397,10 @@
       <span class="stat-val">{{len .Findings}}</span>
       <span class="stat-lbl">Actionable Findings</span>
     </div>
+    <div class="stat-item">
+      <span class="stat-val status-safe">{{.Summary.CNSA2Compliant}}</span>
+      <span class="stat-lbl">CNSA 2.0 Compliant</span>
+    </div>
   </div>
 
   {{if .PostureBar.HasData}}
@@ -469,10 +473,10 @@
 <h2>2. Cryptographic Algorithms &amp; Primitives</h2>
 {{if .Algorithms}}
 <p>
-  Deduplicated cryptographic primitives referenced across keys, certificates, and policies, classified by classical strength and NIST Post-Quantum Cryptography (PQC) security level.
-  <span class="sidenote-number"></span><span class="sidenote">NIST Quantum Security Levels: <code>L0</code> indicates algorithms broken by Shor's algorithm (RSA/ECDSA/Ed25519) or below 128-bit symmetric security; <code>L1</code>–<code>L5</code> reflect post-quantum collision/search resistance (AES-256 maps to <code>L1</code> under Grover search bounds; ML-DSA-65 / ML-KEM-768 map to <code>L3</code>).</span>
+  Deduplicated cryptographic primitives referenced across keys, certificates, and policies, classified by classical strength, NIST Post-Quantum Cryptography (PQC) security level, and NSA CNSA 2.0 readiness.
+  <span class="sidenote-number"></span><span class="sidenote">NIST Quantum Security Levels: <code>L0</code> indicates algorithms broken by Shor's algorithm (RSA/ECDSA/Ed25519) or below 128-bit symmetric security; <code>L1</code>&ndash;<code>L5</code> reflect post-quantum security (AES-256 maps to <code>L1</code>; ML-DSA-65 / ML-KEM-768 map to <code>L3</code>; ML-DSA-87 / ML-KEM-1024 map to <code>L5</code>). Under NSA Advisory <code>PP-26-4956</code> (Dec 2026), CNSA 2.0 mandates <code>AES-256</code>, <code>SHA-384/512</code>, <code>ML-KEM-1024</code>, and <code>ML-DSA-87</code>.</span>
 </p>
-<div class="table-wrap">
+<div class="table-wrap wide">
   <table>
     <thead>
       <tr>
@@ -483,6 +487,7 @@
         <th class="num">Classical</th>
         <th class="num">NIST PQC</th>
         <th>Status</th>
+        <th>CNSA 2.0</th>
         <th class="num">Refs</th>
       </tr>
     </thead>
@@ -496,6 +501,7 @@
         <td class="num">{{.ClassicalBits}}</td>
         <td class="num">{{.NISTLevel}}</td>
         <td class="{{.StatusClass}}">{{.Status}}</td>
+        <td class="{{.CNSA2Class}}">{{.CNSA2Status}}</td>
         <td class="num">{{.UsageCount}}</td>
       </tr>
       {{end}}
@@ -670,7 +676,7 @@
 <h2>6. Prioritized Findings</h2>
 {{if .Findings}}
 <p>
-  Cryptographic risks and post-quantum migration candidates ordered by severity.
+  Cryptographic risks, protocol downgrades, and post-quantum / CNSA 2.0 migration candidates ordered by severity (aligned with NSA Advisory <code>PP-26-4956</code>).
 </p>
 {{range .Findings}}
 <div class="finding-item">

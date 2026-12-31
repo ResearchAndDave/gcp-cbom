@@ -113,9 +113,127 @@ func TestSummarizeByProjectAndFormatText(t *testing.T) {
 		"project:  proj-b",
 		"Unenforced Cloud SQL TLS",
 		"Permissive ServerTlsPolicy",
+		"CNSA 2.0 Readiness (NSA PP-26-4956):",
+		"non-compliant:",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected summary output to contain %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestNSAPP264956FindingsAndCNSA2Gate(t *testing.T) {
+	b := cbom.NewBuilder()
+	b.UpsertComponent(cdx.Component{
+		BOMRef: "//compute.googleapis.com/projects/proj-a/global/sslPolicies/deferred-tls13",
+		Type:   cdx.ComponentTypeCryptographicAsset,
+		Name:   "deferred-tls13",
+		CryptoProperties: &cdx.CryptoProperties{
+			AssetType: cdx.CryptoAssetTypeProtocol,
+			ProtocolProperties: &cdx.CryptoProtocolProperties{
+				Type:    cdx.CryptoProtocolTypeTLS,
+				Version: "1.3",
+			},
+		},
+		Properties: &[]cdx.Property{
+			{Name: cbom.PropAssetType, Value: "compute.googleapis.com/SslPolicy"},
+			{Name: cbom.PropQuantumStatus, Value: catalog.QuantumStatusVulnerable},
+			{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
+			{Name: "gcp:tls:profile", Value: "RESTRICTED"},
+			{Name: "gcp:tls:post-quantum-key-exchange", Value: "DEFERRED"},
+			{Name: "gcp:project", Value: "proj-a"},
+		},
+	})
+	b.UpsertComponent(cdx.Component{
+		BOMRef: "//compute.googleapis.com/projects/proj-a/global/sslPolicies/classical-tls12",
+		Type:   cdx.ComponentTypeCryptographicAsset,
+		Name:   "classical-tls12",
+		CryptoProperties: &cdx.CryptoProperties{
+			AssetType: cdx.CryptoAssetTypeProtocol,
+			ProtocolProperties: &cdx.CryptoProtocolProperties{
+				Type:    cdx.CryptoProtocolTypeTLS,
+				Version: "1.2",
+			},
+		},
+		Properties: &[]cdx.Property{
+			{Name: cbom.PropAssetType, Value: "compute.googleapis.com/SslPolicy"},
+			{Name: cbom.PropQuantumStatus, Value: catalog.QuantumStatusVulnerable},
+			{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
+			{Name: "gcp:tls:profile", Value: "RESTRICTED"},
+			{Name: "gcp:tls:post-quantum-key-exchange", Value: "ENABLED"},
+			{Name: "gcp:project", Value: "proj-a"},
+		},
+	})
+	b.UpsertComponent(cdx.Component{
+		BOMRef: "//privateca.googleapis.com/projects/proj-a/locations/us/caPools/p/certificateAuthorities/ca1",
+		Type:   cdx.ComponentTypeCryptographicAsset,
+		Name:   "ca1",
+		CryptoProperties: &cdx.CryptoProperties{
+			AssetType: cdx.CryptoAssetTypeCertificate,
+		},
+		Properties: &[]cdx.Property{
+			{Name: cbom.PropAssetType, Value: "privateca.googleapis.com/CertificateAuthority"},
+			{Name: cbom.PropQuantumStatus, Value: catalog.QuantumStatusVulnerable},
+			{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
+			{Name: "gcp:project", Value: "proj-a"},
+		},
+	})
+	b.UpsertComponent(cdx.Component{
+		BOMRef: "//compute.googleapis.com/projects/proj-a/global/sslCertificates/cert1",
+		Type:   cdx.ComponentTypeCryptographicAsset,
+		Name:   "cert1",
+		CryptoProperties: &cdx.CryptoProperties{
+			AssetType: cdx.CryptoAssetTypeCertificate,
+		},
+		Properties: &[]cdx.Property{
+			{Name: cbom.PropAssetType, Value: "compute.googleapis.com/SslCertificate"},
+			{Name: cbom.PropQuantumStatus, Value: catalog.QuantumStatusVulnerable},
+			{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
+			{Name: "gcp:project", Value: "proj-a"},
+		},
+	})
+	b.UpsertComponent(cdx.Component{
+		BOMRef: "//cloudkms.googleapis.com/projects/proj-a/locations/us/keyRings/r/cryptoKeys/k65/cryptoKeyVersions/1",
+		Type:   cdx.ComponentTypeCryptographicAsset,
+		Name:   "k65/v1",
+		CryptoProperties: &cdx.CryptoProperties{
+			AssetType: cdx.CryptoAssetTypeRelatedCryptoMaterial,
+			RelatedCryptoMaterialProperties: &cdx.RelatedCryptoMaterialProperties{
+				Type:  cdx.RelatedCryptoMaterialTypePrivateKey,
+				State: cdx.CryptoKeyStateActive,
+			},
+		},
+		Properties: &[]cdx.Property{
+			{Name: cbom.PropAssetType, Value: "cloudkms.googleapis.com/CryptoKeyVersion"},
+			{Name: cbom.PropQuantumStatus, Value: catalog.QuantumStatusSafe},
+			{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
+			{Name: "gcp:kms:algorithm", Value: "PQ_SIGN_ML_DSA_65"},
+			{Name: "gcp:project", Value: "proj-a"},
+		},
+	})
+
+	sum := Summarize(b.Build("projects/proj-a", "test"))
+	if !sum.HasNonCNSA2() {
+		t.Fatalf("expected HasNonCNSA2 to be true")
+	}
+	if sum.CNSA2NonCompliant != 5 || sum.CNSA2Compliant != 0 {
+		t.Fatalf("unexpected CNSA2 counts: %+v", sum)
+	}
+
+	gotCats := make(map[string]string)
+	for _, f := range sum.Findings {
+		gotCats[f.Category] = f.Severity
+	}
+	wantCats := map[string]string{
+		"PQC Key Exchange Deferred": "HIGH",
+		"TLS 1.3 Not Enforced":      "MEDIUM",
+		"PQC CA Migration":          "MEDIUM",
+		"PQC Certificate Migration": "LOW",
+		"CNSA 2.0 Parameter Gap":    "LOW",
+	}
+	for cat, sev := range wantCats {
+		if gotCats[cat] != sev {
+			t.Fatalf("expected finding %q (%s), got map %+v", cat, sev, gotCats)
 		}
 	}
 }

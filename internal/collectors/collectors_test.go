@@ -63,6 +63,9 @@ func TestKMSCollector(t *testing.T) {
 	if cbom.GetProperty(ver, cbom.PropQuantumStatus) != catalog.QuantumStatusSafe {
 		t.Fatalf("expected quantum-safe status for ML-DSA-65")
 	}
+	if cbom.GetProperty(ver, cbom.PropCNSA2Status) != catalog.CNSA2StatusNonCompliant {
+		t.Fatalf("expected ML-DSA-65 to be CNSA 2.0 non-compliant, got %q", cbom.GetProperty(ver, cbom.PropCNSA2Status))
+	}
 	if _, ok := comps["alg:ml-dsa-65"]; !ok {
 		t.Fatalf("expected alg:ml-dsa-65 algorithm component")
 	}
@@ -72,6 +75,9 @@ func TestKMSCollector(t *testing.T) {
 	}
 	if cbom.GetProperty(keyComp, cbom.PropQuantumStatus) != catalog.QuantumStatusSafe {
 		t.Fatalf("expected CryptoKey to carry quantum-safe status, got %q", cbom.GetProperty(keyComp, cbom.PropQuantumStatus))
+	}
+	if cbom.GetProperty(keyComp, cbom.PropCNSA2Status) != catalog.CNSA2StatusNonCompliant {
+		t.Fatalf("expected CryptoKey to carry CNSA 2.0 non-compliant status, got %q", cbom.GetProperty(keyComp, cbom.PropCNSA2Status))
 	}
 }
 
@@ -520,6 +526,64 @@ func TestNetworkSecurityTLSPolicies(t *testing.T) {
 	cli := comps["//networksecurity.googleapis.com/projects/p1/locations/global/clientTlsPolicies/cli-mtls"]
 	if cbom.GetProperty(cli, "gcp:tls:mtls") != "true" || cbom.GetProperty(cli, "gcp:tls:sni") != "internal.svc.local" {
 		t.Fatalf("unexpected ClientTlsPolicy properties: %+v", cli.Properties)
+	}
+}
+
+func TestTLS13PostQuantumKeyExchangeAndCNSA2(t *testing.T) {
+	assets := []source.RawAsset{
+		{
+			Name:      "//compute.googleapis.com/projects/p1/global/sslPolicies/pqc-enabled",
+			AssetType: assetTypeSSLPolicy,
+			Location:  "global",
+			Data: map[string]any{
+				"profile":                "RESTRICTED",
+				"minTlsVersion":          "TLS_1_3",
+				"postQuantumKeyExchange": "ENABLED",
+			},
+		},
+		{
+			Name:      "//compute.googleapis.com/projects/p1/global/sslPolicies/pqc-deferred",
+			AssetType: assetTypeSSLPolicy,
+			Location:  "global",
+			Data: map[string]any{
+				"profile":                "RESTRICTED",
+				"minTlsVersion":          "TLS_1_3",
+				"postQuantumKeyExchange": "DEFERRED",
+			},
+		},
+	}
+
+	b := cbom.NewBuilder()
+	if err := NewTLSCollector().Collect(assets, b); err != nil {
+		t.Fatalf("TLS Collect failed: %v", err)
+	}
+	bom := b.Build("projects/p1", "test")
+	comps := indexComponents(bom)
+	deps := indexDeps(bom)
+
+	enabled := comps["//compute.googleapis.com/projects/p1/global/sslPolicies/pqc-enabled"]
+	if cbom.GetProperty(enabled, cbom.PropQuantumStatus) != catalog.QuantumStatusSafe {
+		t.Fatalf("expected TLS 1.3 + postQuantumKeyExchange=ENABLED to be quantum-safe, got %q", cbom.GetProperty(enabled, cbom.PropQuantumStatus))
+	}
+	if cbom.GetProperty(enabled, "gcp:tls:post-quantum-key-exchange") != "ENABLED" {
+		t.Fatalf("expected post-quantum-key-exchange=ENABLED")
+	}
+	if cbom.GetProperty(enabled, cbom.PropCNSA2Status) != catalog.CNSA2StatusNonCompliant {
+		t.Fatalf("expected X25519MLKEM768 policy to be CNSA 2.0 non-compliant, got %q", cbom.GetProperty(enabled, cbom.PropCNSA2Status))
+	}
+	if !hasDep(deps, enabled.BOMRef, "alg:x25519-mlkem768") {
+		t.Fatalf("expected pqc-enabled SslPolicy -> alg:x25519-mlkem768 dependency")
+	}
+
+	deferred := comps["//compute.googleapis.com/projects/p1/global/sslPolicies/pqc-deferred"]
+	if cbom.GetProperty(deferred, cbom.PropQuantumStatus) != catalog.QuantumStatusVulnerable {
+		t.Fatalf("expected TLS 1.3 + postQuantumKeyExchange=DEFERRED to be quantum-vulnerable, got %q", cbom.GetProperty(deferred, cbom.PropQuantumStatus))
+	}
+	if cbom.GetProperty(deferred, "gcp:tls:post-quantum-key-exchange") != "DEFERRED" {
+		t.Fatalf("expected post-quantum-key-exchange=DEFERRED")
+	}
+	if hasDep(deps, deferred.BOMRef, "alg:x25519-mlkem768") {
+		t.Fatalf("did not expect deferred SslPolicy to link alg:x25519-mlkem768")
 	}
 }
 

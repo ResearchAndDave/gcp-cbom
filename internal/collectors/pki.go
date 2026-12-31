@@ -177,6 +177,7 @@ func emitX509Certificate(
 
 	parsed := parseFirstX509PEM(pemBody)
 	qStatus := catalog.QuantumStatusUnknown
+	cnsa2Status := catalog.CNSA2StatusUnknown
 
 	if parsed != nil {
 		certProps.SubjectName = parsed.Subject.String()
@@ -196,6 +197,7 @@ func emitX509Certificate(
 		pubKeyProps := []cdx.Property{
 			{Name: cbom.PropAssetType, Value: assetType},
 			{Name: cbom.PropQuantumStatus, Value: pubSpec.QuantumStatus},
+			{Name: cbom.PropCNSA2Status, Value: pubSpec.CNSA2Status},
 		}
 		pubKeyProps = append(pubKeyProps, hierProps...)
 		matProps := &cdx.RelatedCryptoMaterialProperties{
@@ -221,6 +223,7 @@ func emitX509Certificate(
 		certProps.SubjectPublicKeyRef = cdx.BOMReference(pubKeyRef)
 
 		qStatus = catalog.WorstQuantumStatus(sigSpec.QuantumStatus, pubSpec.QuantumStatus)
+		cnsa2Status = catalog.WorstCNSA2Status(sigSpec.CNSA2Status, pubSpec.CNSA2Status)
 
 		now := nowFunc()
 		daysLeft := int(math.Floor(parsed.NotAfter.UTC().Sub(now).Hours() / 24))
@@ -247,6 +250,7 @@ func emitX509Certificate(
 			algRef := b.EnsureAlgorithm(spec)
 			b.AddDependency(bomRef, algRef)
 			qStatus = spec.QuantumStatus
+			cnsa2Status = spec.CNSA2Status
 		}
 	}
 
@@ -259,7 +263,10 @@ func emitX509Certificate(
 		props = append(props, cdx.Property{Name: "gcp:cas:kms-key-version", Value: normKMS})
 	}
 
-	props = append(props, cdx.Property{Name: cbom.PropQuantumStatus, Value: qStatus})
+	props = append(props,
+		cdx.Property{Name: cbom.PropQuantumStatus, Value: qStatus},
+		cdx.Property{Name: cbom.PropCNSA2Status, Value: cnsa2Status},
+	)
 
 	b.UpsertComponent(cdx.Component{
 		BOMRef: bomRef,

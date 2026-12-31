@@ -65,6 +65,7 @@ func (c *SQLCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 		props := []cdx.Property{
 			{Name: cbom.PropAssetType, Value: assetTypeSQLInstance},
 			{Name: cbom.PropQuantumStatus, Value: qStatus},
+			{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
 			{Name: "gcp:sql:tls-enforced", Value: fmt.Sprintf("%t", tlsEnforced)},
 			{Name: "gcp:sql:ssl-mode", Value: sslModeLabel},
 		}
