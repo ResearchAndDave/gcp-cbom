@@ -1,0 +1,14 @@
+.github/ISSUE_TEMPLATE/question.md
+  h_bbcf7730ff5268 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "08681a719b3e9e43b6182cb90be8407a82334bdf",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
