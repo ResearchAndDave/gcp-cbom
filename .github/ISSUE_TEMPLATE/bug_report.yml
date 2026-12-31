@@ -1,0 +1,47 @@
+name: Bug report
+description: File a bug report for gcp-cbom (CLI, collectors, CycloneDX CBOM, or Tufte HTML report)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Data Hygiene Reminder:** Do **not** paste real GCP organization IDs, private project IDs, live `.cbom.json` outputs, HTML reports, or credentials. Sanitize all examples (`golden-path-demo`, `organizations/999`).
+  - type: input
+    id: version
+    attributes:
+      label: gcp-cbom version
+      description: Output of `gcp-cbom version` (or commit SHA if built from source)
+      placeholder: e.g. gcp-cbom 0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - CLI / scan
+        - KMS collector
+        - PKI / Certificate collector
+        - TLS / Load Balancer collector
+        - Cloud SQL collector
+        - VPN collector
+        - CMEK collector
+        - CycloneDX CBOM / merge
+        - Tufte HTML report
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: What happened, what you expected instead, and exact CLI flags used.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Sanitized reproduction or CAI NDJSON snippet
+      description: Minimal sanitized CAI asset record or CycloneDX JSON snippet triggering the issue (no real org/project IDs).
+      render: json
