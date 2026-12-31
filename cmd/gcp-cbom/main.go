@@ -84,7 +84,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	htmlPath := fs.String("html", "", "Optional path to write a self-contained Tufte HTML report")
 	title := fs.String("title", "", "Optional report title when --html is set")
 	showSummary := fs.Bool("summary", false, "Print human-readable PQC risk summary")
-	failOn := fs.String("fail-on", "", "Exit with code 2 if findings/assets match: weak | vulnerable")
+	failOn := fs.String("fail-on", "", "Exit with code 2 if findings/assets match: weak | vulnerable | cnsa2")
 
 	if err := fs.Parse(args); err != nil {
 		return 1
@@ -233,7 +233,7 @@ func runSummary(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 
 	inputPath := fs.String("input", "", "Path to CycloneDX CBOM JSON file (or '-' for stdin)")
-	failOn := fs.String("fail-on", "", "Exit with code 2 if findings/assets match: weak | vulnerable")
+	failOn := fs.String("fail-on", "", "Exit with code 2 if findings/assets match: weak | vulnerable | cnsa2")
 
 	if err := fs.Parse(args); err != nil {
 		return 1
@@ -347,8 +347,13 @@ func evaluateGate(sum report.Summary, failOn string, stderr io.Writer) int {
 			return 2
 		}
 		return 0
+	case "cnsa2":
+		if sum.HasNonCNSA2() {
+			return 2
+		}
+		return 0
 	default:
-		fmt.Fprintf(stderr, "error: invalid --fail-on value %q (valid: weak, vulnerable)\n", failOn)
+		fmt.Fprintf(stderr, "error: invalid --fail-on value %q (valid: weak, vulnerable, cnsa2)\n", failOn)
 		return 1
 	}
 }

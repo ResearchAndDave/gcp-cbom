@@ -64,3 +64,49 @@ func TestExpandSSLPolicyCiphers(t *testing.T) {
 		t.Fatalf("empty profile/version defaults to COMPATIBLE / TLS 1.0 and should be legacy")
 	}
 }
+
+func TestCNSA2ReadinessAndTLSPQCKEX(t *testing.T) {
+	cases := []struct {
+		alg   string
+		want  string
+		qWant string
+	}{
+		{"GOOGLE_SYMMETRIC_ENCRYPTION", CNSA2StatusCompliant, QuantumStatusSafe},
+		{"AES_256_GCM", CNSA2StatusCompliant, QuantumStatusSafe},
+		{"AES_128_GCM", CNSA2StatusNonCompliant, QuantumStatusSafe},
+		{"HMAC_SHA256", CNSA2StatusNonCompliant, QuantumStatusSafe},
+		{"HMAC_SHA384", CNSA2StatusCompliant, QuantumStatusSafe},
+		{"PQ_SIGN_ML_DSA_65", CNSA2StatusNonCompliant, QuantumStatusSafe},
+		{"PQ_SIGN_ML_DSA_87", CNSA2StatusCompliant, QuantumStatusSafe},
+		{"PQ_SIGN_SLH_DSA_SHA2_256S", CNSA2StatusNonCompliant, QuantumStatusSafe},
+		{"ML_KEM_768", CNSA2StatusNonCompliant, QuantumStatusSafe},
+		{"ML_KEM_1024", CNSA2StatusCompliant, QuantumStatusSafe},
+		{"KEM_XWING", CNSA2StatusNonCompliant, QuantumStatusSafe},
+		{"EC_SIGN_P256_SHA256", CNSA2StatusNonCompliant, QuantumStatusVulnerable},
+		{"FUTURE_ALG_XYZ", CNSA2StatusUnknown, QuantumStatusUnknown},
+	}
+	for _, tc := range cases {
+		spec := LookupKMSAlgorithm(tc.alg)
+		if spec.CNSA2Status != tc.want {
+			t.Fatalf("%s CNSA2Status = %q, want %q", tc.alg, spec.CNSA2Status, tc.want)
+		}
+		if spec.QuantumStatus != tc.qWant {
+			t.Fatalf("%s QuantumStatus = %q, want %q", tc.alg, spec.QuantumStatus, tc.qWant)
+		}
+	}
+
+	hyb := HybridTLSPQCKEXSpec()
+	if hyb.BomRef != "alg:x25519-mlkem768" || hyb.QuantumStatus != QuantumStatusSafe || hyb.CNSA2Status != CNSA2StatusNonCompliant {
+		t.Fatalf("unexpected HybridTLSPQCKEXSpec: %+v", hyb)
+	}
+
+	if got := NormalizePostQuantumKeyExchange(""); got != "DEFAULT" {
+		t.Fatalf("empty postQuantumKeyExchange = %q, want DEFAULT", got)
+	}
+	if got := NormalizePostQuantumKeyExchange("enabled"); got != "ENABLED" {
+		t.Fatalf("enabled postQuantumKeyExchange = %q, want ENABLED", got)
+	}
+	if got := NormalizePostQuantumKeyExchange("deferred"); got != "DEFERRED" {
+		t.Fatalf("deferred postQuantumKeyExchange = %q, want DEFERRED", got)
+	}
+}

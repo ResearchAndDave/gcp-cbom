@@ -162,3 +162,17 @@ func IsLegacyTLS(minVersion string, suites []CipherSuiteSpec) bool {
 	}
 	return false
 }
+
+// NormalizePostQuantumKeyExchange normalizes Compute SslPolicy postQuantumKeyExchange values.
+func NormalizePostQuantumKeyExchange(v string) string {
+	switch strings.ToUpper(strings.TrimSpace(v)) {
+	case "", "DEFAULT":
+		return "DEFAULT"
+	case "ENABLED":
+		return "ENABLED"
+	case "DEFERRED":
+		return "DEFERRED"
+	default:
+		return strings.ToUpper(strings.TrimSpace(v))
+	}
+}

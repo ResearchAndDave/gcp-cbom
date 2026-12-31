@@ -30,6 +30,7 @@ func (c *KMSCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 	keysWithVersions := make(map[string]bool)
 	keyTemplates := make(map[string]string)
 	keyActiveWorstStatus := make(map[string]string)
+	keyActiveWorstCNSA2 := make(map[string]string)
 
 	for _, a := range assets {
 		if a.AssetType == assetTypeKMSCryptoKey && a.Name != "" {
@@ -59,6 +60,7 @@ func (c *KMSCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 		if alg != "" {
 			spec := catalog.LookupKMSAlgorithm(alg)
 			keyActiveWorstStatus[parentKey] = catalog.WorstQuantumStatus(keyActiveWorstStatus[parentKey], spec.QuantumStatus)
+			keyActiveWorstCNSA2[parentKey] = catalog.WorstCNSA2Status(keyActiveWorstCNSA2[parentKey], spec.CNSA2Status)
 		}
 	}
 
@@ -99,10 +101,14 @@ func (c *KMSCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 		matType := kmsMaterialType(tmplAlg, purpose)
 		var algRef string
 		keyStatus := keyActiveWorstStatus[keyRef]
+		keyCNSA2 := keyActiveWorstCNSA2[keyRef]
 		if tmplAlg != "" {
 			spec := catalog.LookupKMSAlgorithm(tmplAlg)
 			if keyStatus == "" {
 				keyStatus = spec.QuantumStatus
+			}
+			if keyCNSA2 == "" {
+				keyCNSA2 = spec.CNSA2Status
 			}
 			if !keysWithVersions[keyRef] {
 				algRef = b.EnsureAlgorithm(spec)
@@ -110,6 +116,9 @@ func (c *KMSCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 		}
 		if keyStatus != "" {
 			props = append(props, cdx.Property{Name: cbom.PropQuantumStatus, Value: keyStatus})
+		}
+		if keyCNSA2 != "" {
+			props = append(props, cdx.Property{Name: cbom.PropCNSA2Status, Value: keyCNSA2})
 		}
 
 		comp := cdx.Component{
@@ -153,6 +162,7 @@ func (c *KMSCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 		props := []cdx.Property{
 			{Name: cbom.PropAssetType, Value: assetTypeKMSCryptoKeyVersion},
 			{Name: cbom.PropQuantumStatus, Value: spec.QuantumStatus},
+			{Name: cbom.PropCNSA2Status, Value: spec.CNSA2Status},
 		}
 		if a.Location != "" {
 			props = append(props, cdx.Property{Name: "gcp:location", Value: a.Location})

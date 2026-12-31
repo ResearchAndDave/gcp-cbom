@@ -60,6 +60,8 @@ type AlgorithmRow struct {
 	NISTLevel     string
 	Status        string
 	StatusClass   string
+	CNSA2Status   string
+	CNSA2Class    string
 	UsageCount    int
 }
 
@@ -312,6 +314,7 @@ func BuildHTMLReportData(bom *cdx.BOM, sum Summary, opts HTMLOptions) HTMLReport
 		if qStatus == "" {
 			qStatus = catalog.QuantumStatusUnknown
 		}
+		cnsa2Status, cnsa2Class := cnsa2Display(cbom.GetProperty(c, cbom.PropCNSA2Status))
 		data.Algorithms = append(data.Algorithms, AlgorithmRow{
 			Name:          c.Name,
 			OID:           oid,
@@ -321,6 +324,8 @@ func BuildHTMLReportData(bom *cdx.BOM, sum Summary, opts HTMLOptions) HTMLReport
 			NISTLevel:     nist,
 			Status:        qStatus,
 			StatusClass:   statusClass(qStatus),
+			CNSA2Status:   cnsa2Status,
+			CNSA2Class:    cnsa2Class,
 			UsageCount:    len(revDeps[c.BOMRef]),
 		})
 	}
@@ -853,6 +858,10 @@ func protocolDetail(c cdx.Component, assetType string) string {
 	switch assetType {
 	case "compute.googleapis.com/SslPolicy":
 		prof := cbom.GetProperty(c, "gcp:tls:profile")
+		pqKex := cbom.GetProperty(c, "gcp:tls:post-quantum-key-exchange")
+		if pqKex != "" {
+			prof += ", pqcKex=" + pqKex
+		}
 		if cbom.GetProperty(c, "gcp:tls:implicit-default") == "true" {
 			return prof + " (implicit default)"
 		}
@@ -904,6 +913,17 @@ func statusClass(s string) string {
 		return "status-weak"
 	default:
 		return "status-unk"
+	}
+}
+
+func cnsa2Display(s string) (string, string) {
+	switch s {
+	case catalog.CNSA2StatusCompliant:
+		return catalog.CNSA2StatusCompliant, "status-safe"
+	case catalog.CNSA2StatusNonCompliant:
+		return catalog.CNSA2StatusNonCompliant, "status-vuln"
+	default:
+		return "—", "status-unk"
 	}
 }
 

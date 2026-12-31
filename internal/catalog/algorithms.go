@@ -17,6 +17,10 @@ const (
 	QuantumStatusVulnerable = "quantum-vulnerable"
 	QuantumStatusWeak       = "weak-or-deprecated"
 	QuantumStatusUnknown    = "unknown"
+
+	CNSA2StatusCompliant    = "compliant"
+	CNSA2StatusNonCompliant = "non-compliant"
+	CNSA2StatusUnknown      = "unknown"
 )
 
 // AlgorithmSpec holds normalized CycloneDX 1.6 algorithm metadata and PQC risk status.
@@ -34,6 +38,7 @@ type AlgorithmSpec struct {
 	ClassicalSecurityLevel   int
 	NistQuantumSecurityLevel int
 	QuantumStatus            string
+	CNSA2Status              string
 	IsAsymmetric             bool
 }
 
@@ -44,49 +49,49 @@ var kmsAlgorithmTable = map[string]AlgorithmSpec{
 		Primitive: cdx.CryptoPrimitiveAE, AlgorithmFamily: "AES", ParameterSetIdentifier: "256",
 		Mode: cdx.CryptoAlgorithmModeGCM, Padding: cdx.CryptoPaddingRaw,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncrypt, cdx.CryptoFunctionDecrypt},
-		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusCompliant,
 	},
 	"AES_256_GCM": {
 		BomRef: "alg:aes-256-gcm", Name: "AES-256-GCM", OID: "2.16.840.1.101.3.4.1.46",
 		Primitive: cdx.CryptoPrimitiveAE, AlgorithmFamily: "AES", ParameterSetIdentifier: "256",
 		Mode: cdx.CryptoAlgorithmModeGCM, Padding: cdx.CryptoPaddingRaw,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncrypt, cdx.CryptoFunctionDecrypt},
-		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusCompliant,
 	},
 	"AES_128_GCM": {
 		BomRef: "alg:aes-128-gcm", Name: "AES-128-GCM", OID: "2.16.840.1.101.3.4.1.6",
 		Primitive: cdx.CryptoPrimitiveAE, AlgorithmFamily: "AES", ParameterSetIdentifier: "128",
 		Mode: cdx.CryptoAlgorithmModeGCM, Padding: cdx.CryptoPaddingRaw,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncrypt, cdx.CryptoFunctionDecrypt},
-		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant,
 	},
 	"AES_256_CBC": {
 		BomRef: "alg:aes-256-cbc", Name: "AES-256-CBC", OID: "2.16.840.1.101.3.4.1.42",
 		Primitive: cdx.CryptoPrimitiveBlockCipher, AlgorithmFamily: "AES", ParameterSetIdentifier: "256",
 		Mode: cdx.CryptoAlgorithmModeCBC, Padding: cdx.CryptoPaddingPKCS7,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncrypt, cdx.CryptoFunctionDecrypt},
-		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusCompliant,
 	},
 	"AES_128_CBC": {
 		BomRef: "alg:aes-128-cbc", Name: "AES-128-CBC", OID: "2.16.840.1.101.3.4.1.2",
 		Primitive: cdx.CryptoPrimitiveBlockCipher, AlgorithmFamily: "AES", ParameterSetIdentifier: "128",
 		Mode: cdx.CryptoAlgorithmModeCBC, Padding: cdx.CryptoPaddingPKCS7,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncrypt, cdx.CryptoFunctionDecrypt},
-		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant,
 	},
 	"AES_256_CTR": {
 		BomRef: "alg:aes-256-ctr", Name: "AES-256-CTR",
 		Primitive: cdx.CryptoPrimitiveBlockCipher, AlgorithmFamily: "AES", ParameterSetIdentifier: "256",
 		Mode: cdx.CryptoAlgorithmModeCTR, Padding: cdx.CryptoPaddingRaw,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncrypt, cdx.CryptoFunctionDecrypt},
-		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusCompliant,
 	},
 	"AES_128_CTR": {
 		BomRef: "alg:aes-128-ctr", Name: "AES-128-CTR",
 		Primitive: cdx.CryptoPrimitiveBlockCipher, AlgorithmFamily: "AES", ParameterSetIdentifier: "128",
 		Mode: cdx.CryptoAlgorithmModeCTR, Padding: cdx.CryptoPaddingRaw,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncrypt, cdx.CryptoFunctionDecrypt},
-		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant,
 	},
 
 	// RSA Sign PSS
@@ -118,25 +123,25 @@ var kmsAlgorithmTable = map[string]AlgorithmSpec{
 		BomRef: "alg:ecdsa-p256-sha256", Name: "ECDSA-P256-SHA256", OID: "1.2.840.10045.4.3.2",
 		Primitive: cdx.CryptoPrimitiveSignature, AlgorithmFamily: "ECDSA", ParameterSetIdentifier: "256", Curve: "NIST P-256",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
-		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, IsAsymmetric: true,
+		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	},
 	"EC_SIGN_P384_SHA384": {
 		BomRef: "alg:ecdsa-p384-sha384", Name: "ECDSA-P384-SHA384", OID: "1.2.840.10045.4.3.3",
 		Primitive: cdx.CryptoPrimitiveSignature, AlgorithmFamily: "ECDSA", ParameterSetIdentifier: "384", Curve: "NIST P-384",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
-		ClassicalSecurityLevel: 192, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, IsAsymmetric: true,
+		ClassicalSecurityLevel: 192, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	},
 	"EC_SIGN_SECP256K1_SHA256": {
 		BomRef: "alg:ecdsa-secp256k1-sha256", Name: "ECDSA-secp256k1-SHA256", OID: "1.3.132.0.10",
 		Primitive: cdx.CryptoPrimitiveSignature, AlgorithmFamily: "ECDSA", ParameterSetIdentifier: "256", Curve: "secp256k1",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
-		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, IsAsymmetric: true,
+		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	},
 	"EC_SIGN_ED25519": {
 		BomRef: "alg:ed25519", Name: "Ed25519", OID: "1.3.101.112",
 		Primitive: cdx.CryptoPrimitiveSignature, AlgorithmFamily: "EdDSA", ParameterSetIdentifier: "25519", Curve: "Curve25519",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
-		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, IsAsymmetric: true,
+		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	},
 
 	// HMAC
@@ -144,55 +149,66 @@ var kmsAlgorithmTable = map[string]AlgorithmSpec{
 		BomRef: "alg:hmac-sha1", Name: "HMAC-SHA1", OID: "1.2.840.113549.2.7",
 		Primitive: cdx.CryptoPrimitiveMAC, AlgorithmFamily: "HMAC", ParameterSetIdentifier: "160",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionTag},
-		ClassicalSecurityLevel: 80, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusWeak,
+		ClassicalSecurityLevel: 80, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusWeak, CNSA2Status: CNSA2StatusNonCompliant,
 	},
 	"HMAC_SHA256": {
 		BomRef: "alg:hmac-sha256", Name: "HMAC-SHA256", OID: "1.2.840.113549.2.9",
 		Primitive: cdx.CryptoPrimitiveMAC, AlgorithmFamily: "HMAC", ParameterSetIdentifier: "256",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionTag},
-		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant,
 	},
 	"HMAC_SHA384": {
 		BomRef: "alg:hmac-sha384", Name: "HMAC-SHA384", OID: "1.2.840.113549.2.10",
 		Primitive: cdx.CryptoPrimitiveMAC, AlgorithmFamily: "HMAC", ParameterSetIdentifier: "384",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionTag},
-		ClassicalSecurityLevel: 384, NistQuantumSecurityLevel: 3, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 384, NistQuantumSecurityLevel: 3, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusCompliant,
 	},
 	"HMAC_SHA512": {
 		BomRef: "alg:hmac-sha512", Name: "HMAC-SHA512", OID: "1.2.840.113549.2.11",
 		Primitive: cdx.CryptoPrimitiveMAC, AlgorithmFamily: "HMAC", ParameterSetIdentifier: "512",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionTag},
-		ClassicalSecurityLevel: 512, NistQuantumSecurityLevel: 5, QuantumStatus: QuantumStatusSafe,
+		ClassicalSecurityLevel: 512, NistQuantumSecurityLevel: 5, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusCompliant,
 	},
 
 	// Post-Quantum Cryptography (NIST FIPS 203 / 204 / 205 + X-Wing)
-	"PQ_SIGN_ML_DSA_44":             pqcSigSpec("alg:ml-dsa-44", "ML-DSA-44", "2.16.840.1.101.3.4.3.17", "ML-DSA", "44", 128, 2),
-	"PQ_SIGN_ML_DSA_44_EXTERNAL_MU": pqcSigSpec("alg:ml-dsa-44-external-mu", "ML-DSA-44-external-mu", "2.16.840.1.101.3.4.3.17", "ML-DSA", "44", 128, 2),
-	"PQ_SIGN_ML_DSA_65":             pqcSigSpec("alg:ml-dsa-65", "ML-DSA-65", "2.16.840.1.101.3.4.3.18", "ML-DSA", "65", 192, 3),
-	"PQ_SIGN_ML_DSA_65_EXTERNAL_MU": pqcSigSpec("alg:ml-dsa-65-external-mu", "ML-DSA-65-external-mu", "2.16.840.1.101.3.4.3.18", "ML-DSA", "65", 192, 3),
-	"PQ_SIGN_ML_DSA_87":             pqcSigSpec("alg:ml-dsa-87", "ML-DSA-87", "2.16.840.1.101.3.4.3.19", "ML-DSA", "87", 256, 5),
-	"PQ_SIGN_ML_DSA_87_EXTERNAL_MU": pqcSigSpec("alg:ml-dsa-87-external-mu", "ML-DSA-87-external-mu", "2.16.840.1.101.3.4.3.19", "ML-DSA", "87", 256, 5),
-	"PQ_SIGN_SLH_DSA_SHA2_128S":     pqcSigSpec("alg:slh-dsa-sha2-128s", "SLH-DSA-SHA2-128s", "2.16.840.1.101.3.4.3.20", "SLH-DSA", "128s", 128, 1),
+	"PQ_SIGN_ML_DSA_44":             pqcSigSpec("alg:ml-dsa-44", "ML-DSA-44", "2.16.840.1.101.3.4.3.17", "ML-DSA", "44", 128, 2, CNSA2StatusNonCompliant),
+	"PQ_SIGN_ML_DSA_44_EXTERNAL_MU": pqcSigSpec("alg:ml-dsa-44-external-mu", "ML-DSA-44-external-mu", "2.16.840.1.101.3.4.3.17", "ML-DSA", "44", 128, 2, CNSA2StatusNonCompliant),
+	"PQ_SIGN_ML_DSA_65":             pqcSigSpec("alg:ml-dsa-65", "ML-DSA-65", "2.16.840.1.101.3.4.3.18", "ML-DSA", "65", 192, 3, CNSA2StatusNonCompliant),
+	"PQ_SIGN_ML_DSA_65_EXTERNAL_MU": pqcSigSpec("alg:ml-dsa-65-external-mu", "ML-DSA-65-external-mu", "2.16.840.1.101.3.4.3.18", "ML-DSA", "65", 192, 3, CNSA2StatusNonCompliant),
+	"PQ_SIGN_ML_DSA_87":             pqcSigSpec("alg:ml-dsa-87", "ML-DSA-87", "2.16.840.1.101.3.4.3.19", "ML-DSA", "87", 256, 5, CNSA2StatusCompliant),
+	"PQ_SIGN_ML_DSA_87_EXTERNAL_MU": pqcSigSpec("alg:ml-dsa-87-external-mu", "ML-DSA-87-external-mu", "2.16.840.1.101.3.4.3.19", "ML-DSA", "87", 256, 5, CNSA2StatusCompliant),
+	"PQ_SIGN_SLH_DSA_SHA2_128S":     pqcSigSpec("alg:slh-dsa-sha2-128s", "SLH-DSA-SHA2-128s", "2.16.840.1.101.3.4.3.20", "SLH-DSA", "128s", 128, 1, CNSA2StatusNonCompliant),
+	"PQ_SIGN_SLH_DSA_SHA2_128F":     pqcSigSpec("alg:slh-dsa-sha2-128f", "SLH-DSA-SHA2-128f", "2.16.840.1.101.3.4.3.21", "SLH-DSA", "128f", 128, 1, CNSA2StatusNonCompliant),
+	"PQ_SIGN_SLH_DSA_SHA2_192S":     pqcSigSpec("alg:slh-dsa-sha2-192s", "SLH-DSA-SHA2-192s", "2.16.840.1.101.3.4.3.22", "SLH-DSA", "192s", 192, 3, CNSA2StatusNonCompliant),
+	"PQ_SIGN_SLH_DSA_SHA2_192F":     pqcSigSpec("alg:slh-dsa-sha2-192f", "SLH-DSA-SHA2-192f", "2.16.840.1.101.3.4.3.23", "SLH-DSA", "192f", 192, 3, CNSA2StatusNonCompliant),
+	"PQ_SIGN_SLH_DSA_SHA2_256S":     pqcSigSpec("alg:slh-dsa-sha2-256s", "SLH-DSA-SHA2-256s", "2.16.840.1.101.3.4.3.24", "SLH-DSA", "256s", 256, 5, CNSA2StatusNonCompliant),
+	"PQ_SIGN_SLH_DSA_SHA2_256F":     pqcSigSpec("alg:slh-dsa-sha2-256f", "SLH-DSA-SHA2-256f", "2.16.840.1.101.3.4.3.25", "SLH-DSA", "256f", 256, 5, CNSA2StatusNonCompliant),
 	"PQ_SIGN_HASH_SLH_DSA_SHA2_128S_SHA256": pqcSigSpec(
-		"alg:hash-slh-dsa-sha2-128s-sha256", "HashSLH-DSA-SHA2-128s-SHA256", "2.16.840.1.101.3.4.3.20", "SLH-DSA", "128s", 128, 1,
+		"alg:hash-slh-dsa-sha2-128s-sha256", "HashSLH-DSA-SHA2-128s-SHA256", "2.16.840.1.101.3.4.3.20", "SLH-DSA", "128s", 128, 1, CNSA2StatusNonCompliant,
 	),
+	"ML_KEM_512": {
+		BomRef: "alg:ml-kem-512", Name: "ML-KEM-512", OID: "2.16.840.1.101.3.4.4.1",
+		Primitive: cdx.CryptoPrimitiveKEM, AlgorithmFamily: "ML-KEM", ParameterSetIdentifier: "512",
+		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncapsulate, cdx.CryptoFunctionDecapsulate},
+		ClassicalSecurityLevel: 128, NistQuantumSecurityLevel: 1, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
+	},
 	"ML_KEM_768": {
 		BomRef: "alg:ml-kem-768", Name: "ML-KEM-768", OID: "2.16.840.1.101.3.4.4.2",
 		Primitive: cdx.CryptoPrimitiveKEM, AlgorithmFamily: "ML-KEM", ParameterSetIdentifier: "768",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncapsulate, cdx.CryptoFunctionDecapsulate},
-		ClassicalSecurityLevel: 192, NistQuantumSecurityLevel: 3, QuantumStatus: QuantumStatusSafe, IsAsymmetric: true,
+		ClassicalSecurityLevel: 192, NistQuantumSecurityLevel: 3, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	},
 	"ML_KEM_1024": {
 		BomRef: "alg:ml-kem-1024", Name: "ML-KEM-1024", OID: "2.16.840.1.101.3.4.4.3",
 		Primitive: cdx.CryptoPrimitiveKEM, AlgorithmFamily: "ML-KEM", ParameterSetIdentifier: "1024",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncapsulate, cdx.CryptoFunctionDecapsulate},
-		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 5, QuantumStatus: QuantumStatusSafe, IsAsymmetric: true,
+		ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 5, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusCompliant, IsAsymmetric: true,
 	},
 	"KEM_XWING": {
 		BomRef: "alg:x-wing", Name: "X-Wing (ML-KEM-768 + X25519)",
 		Primitive: cdx.CryptoPrimitiveKEM, AlgorithmFamily: "ML-KEM-Hybrid", ParameterSetIdentifier: "768",
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncapsulate, cdx.CryptoFunctionDecapsulate},
-		ClassicalSecurityLevel: 192, NistQuantumSecurityLevel: 3, QuantumStatus: QuantumStatusSafe, IsAsymmetric: true,
+		ClassicalSecurityLevel: 192, NistQuantumSecurityLevel: 3, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	},
 }
 
@@ -205,16 +221,31 @@ func rsaSpec(bomRef, name, oid string, primitive cdx.CryptoPrimitive, bits strin
 		BomRef: bomRef, Name: name, OID: oid,
 		Primitive: primitive, AlgorithmFamily: "RSA", ParameterSetIdentifier: bits,
 		Padding: padding, CryptoFunctions: fns,
-		ClassicalSecurityLevel: classical, NistQuantumSecurityLevel: 0, QuantumStatus: qStatus, IsAsymmetric: true,
+		ClassicalSecurityLevel: classical, NistQuantumSecurityLevel: 0, QuantumStatus: qStatus, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	}
 }
 
-func pqcSigSpec(bomRef, name, oid, family, param string, classical, nistLevel int) AlgorithmSpec {
+func pqcSigSpec(bomRef, name, oid, family, param string, classical, nistLevel int, cnsa2 string) AlgorithmSpec {
 	return AlgorithmSpec{
 		BomRef: bomRef, Name: name, OID: oid,
 		Primitive: cdx.CryptoPrimitiveSignature, AlgorithmFamily: family, ParameterSetIdentifier: param,
 		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
-		ClassicalSecurityLevel: classical, NistQuantumSecurityLevel: nistLevel, QuantumStatus: QuantumStatusSafe, IsAsymmetric: true,
+		ClassicalSecurityLevel: classical, NistQuantumSecurityLevel: nistLevel, QuantumStatus: QuantumStatusSafe, CNSA2Status: cnsa2, IsAsymmetric: true,
+	}
+}
+
+// HybridTLSPQCKEXSpec returns the CycloneDX algorithm spec for X25519MLKEM768,
+// the hybrid TLS 1.3 post-quantum key exchange used by Cloud Load Balancing.
+func HybridTLSPQCKEXSpec() AlgorithmSpec {
+	return AlgorithmSpec{
+		BomRef:                 "alg:x25519-mlkem768",
+		Name:                   "X25519MLKEM768 (Hybrid TLS 1.3 KEM)",
+		Primitive:              cdx.CryptoPrimitiveKEM,
+		AlgorithmFamily:        "ML-KEM-Hybrid",
+		ParameterSetIdentifier: "768",
+		Curve:                  "X25519",
+		CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionEncapsulate, cdx.CryptoFunctionDecapsulate},
+		ClassicalSecurityLevel: 192, NistQuantumSecurityLevel: 3, QuantumStatus: QuantumStatusSafe, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 	}
 }
 
@@ -233,6 +264,7 @@ func LookupKMSAlgorithm(alg string) AlgorithmSpec {
 		Name:          key,
 		Primitive:     cdx.CryptoPrimitiveUnknown,
 		QuantumStatus: QuantumStatusUnknown,
+		CNSA2Status:   CNSA2StatusUnknown,
 	}
 }
 
@@ -260,7 +292,7 @@ func LookupX509SignatureAlgorithm(sigAlg x509.SignatureAlgorithm) AlgorithmSpec 
 			BomRef: "alg:ecdsa-p521-sha512", Name: "ECDSA-SHA512", OID: "1.2.840.10045.4.3.4",
 			Primitive: cdx.CryptoPrimitiveSignature, AlgorithmFamily: "ECDSA", ParameterSetIdentifier: "512",
 			CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
-			ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, IsAsymmetric: true,
+			ClassicalSecurityLevel: 256, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusVulnerable, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 		}
 	case x509.PureEd25519:
 		return kmsAlgorithmTable["EC_SIGN_ED25519"]
@@ -271,7 +303,7 @@ func LookupX509SignatureAlgorithm(sigAlg x509.SignatureAlgorithm) AlgorithmSpec 
 			BomRef: "alg:ecdsa-sha1", Name: "ECDSA-SHA1", OID: "1.2.840.10045.4.1",
 			Primitive: cdx.CryptoPrimitiveSignature, AlgorithmFamily: "ECDSA",
 			CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
-			ClassicalSecurityLevel: 80, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusWeak, IsAsymmetric: true,
+			ClassicalSecurityLevel: 80, NistQuantumSecurityLevel: 0, QuantumStatus: QuantumStatusWeak, CNSA2Status: CNSA2StatusNonCompliant, IsAsymmetric: true,
 		}
 	case x509.MD5WithRSA:
 		return rsaSpec("alg:md5-with-rsa", "MD5withRSA", "1.2.840.113549.1.1.4", cdx.CryptoPrimitiveSignature, "", cdx.CryptoPaddingPKCS1v15, 64, QuantumStatusWeak, true)
@@ -283,6 +315,7 @@ func LookupX509SignatureAlgorithm(sigAlg x509.SignatureAlgorithm) AlgorithmSpec 
 			Name:          name,
 			Primitive:     cdx.CryptoPrimitiveSignature,
 			QuantumStatus: QuantumStatusUnknown,
+			CNSA2Status:   CNSA2StatusUnknown,
 			IsAsymmetric:  true,
 		}
 	}
@@ -344,6 +377,7 @@ func LookupX509PublicKeyAlgorithm(pub any) (AlgorithmSpec, int, string) {
 			CryptoFunctions:        []cdx.CryptoFunction{cdx.CryptoFunctionSign, cdx.CryptoFunctionVerify},
 			ClassicalSecurityLevel: bits / 2,
 			QuantumStatus:          qStatus,
+			CNSA2Status:            CNSA2StatusNonCompliant,
 			IsAsymmetric:           true,
 		}
 		return spec, bits, fmt.Sprintf("EC-%s", curveName)
@@ -357,6 +391,7 @@ func LookupX509PublicKeyAlgorithm(pub any) (AlgorithmSpec, int, string) {
 			Name:          "UnknownPublicKey",
 			Primitive:     cdx.CryptoPrimitiveUnknown,
 			QuantumStatus: QuantumStatusUnknown,
+			CNSA2Status:   CNSA2StatusUnknown,
 		}, 0, "Unknown"
 	}
 }
@@ -368,6 +403,22 @@ func WorstQuantumStatus(a, b string) string {
 		QuantumStatusUnknown:    2,
 		QuantumStatusVulnerable: 3,
 		QuantumStatusWeak:       4,
+	}
+	if rank[b] > rank[a] {
+		return b
+	}
+	if a == "" {
+		return b
+	}
+	return a
+}
+
+// WorstCNSA2Status returns the stricter CNSA 2.0 status between a and b.
+func WorstCNSA2Status(a, b string) string {
+	rank := map[string]int{
+		CNSA2StatusCompliant:    1,
+		CNSA2StatusUnknown:      2,
+		CNSA2StatusNonCompliant: 3,
 	}
 	if rank[b] > rank[a] {
 		return b

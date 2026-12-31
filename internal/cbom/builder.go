@@ -15,6 +15,7 @@ const (
 	CycloneDX16Schema = "http://cyclonedx.org/schema/bom-1.6.schema.json"
 
 	PropQuantumStatus = "gcp:cbom:quantum-status"
+	PropCNSA2Status   = "gcp:cbom:cnsa2-status"
 	PropAssetType     = "gcp:asset-type"
 )
 
@@ -74,6 +75,9 @@ func (b *Builder) EnsureAlgorithm(spec catalog.AlgorithmSpec) string {
 	var props []cdx.Property
 	if spec.QuantumStatus != "" {
 		props = append(props, cdx.Property{Name: PropQuantumStatus, Value: spec.QuantumStatus})
+	}
+	if spec.CNSA2Status != "" {
+		props = append(props, cdx.Property{Name: PropCNSA2Status, Value: spec.CNSA2Status})
 	}
 
 	comp := cdx.Component{

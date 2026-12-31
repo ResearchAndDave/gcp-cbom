@@ -137,12 +137,34 @@ func TestCLIScanSummaryMergeAndGate(t *testing.T) {
 		t.Fatalf("shard dir component count %d != single file %d", len(*dirBOM.Components), len(*bom.Components))
 	}
 
-	// 3. Policy gate --fail-on weak should exit 2 on fixture
+	// 3. Policy gate --fail-on weak and --fail-on cnsa2
 	stdout.Reset()
 	stderr.Reset()
 	gateCode := run([]string{"scan", "--input", fixtureNDJSON, "-o", filepath.Join(tmpDir, "gated.json"), "--fail-on", "weak"}, &stdout, &stderr)
 	if gateCode != 2 {
 		t.Fatalf("expected exit code 2 for --fail-on weak, got %d (stderr: %s)", gateCode, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	cnsaGateCode := run([]string{"scan", "--input", fixtureNDJSON, "-o", filepath.Join(tmpDir, "gated-cnsa2.json"), "--fail-on", "cnsa2"}, &stdout, &stderr)
+	if cnsaGateCode != 2 {
+		t.Fatalf("expected exit code 2 for --fail-on cnsa2, got %d (stderr: %s)", cnsaGateCode, stderr.String())
+	}
+
+	// CNSA 2.0 compliant synthetic export (AES-256 + ML-DSA-87) must exit 0 under --fail-on cnsa2
+	cnsaCompliantNDJSON := filepath.Join(tmpDir, "cnsa2-ok.ndjson")
+	cnsaLines := strings.Join([]string{
+		`{"name":"//cloudkms.googleapis.com/projects/p1/locations/us/keyRings/r/cryptoKeys/k-aes256/cryptoKeyVersions/1","assetType":"cloudkms.googleapis.com/CryptoKeyVersion","resource":{"location":"us","data":{"algorithm":"GOOGLE_SYMMETRIC_ENCRYPTION","state":"ENABLED"}}}`,
+		`{"name":"//cloudkms.googleapis.com/projects/p1/locations/us/keyRings/r/cryptoKeys/k-mldsa87/cryptoKeyVersions/1","assetType":"cloudkms.googleapis.com/CryptoKeyVersion","resource":{"location":"us","data":{"algorithm":"PQ_SIGN_ML_DSA_87","state":"ENABLED"}}}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(cnsaCompliantNDJSON, []byte(cnsaLines), 0o600); err != nil {
+		t.Fatalf("write cnsa2 fixture: %v", err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	cnsaOKCode := run([]string{"scan", "--input", cnsaCompliantNDJSON, "-o", filepath.Join(tmpDir, "cnsa2-ok.cbom.json"), "--fail-on", "cnsa2"}, &stdout, &stderr)
+	if cnsaOKCode != 0 {
+		t.Fatalf("expected exit code 0 for CNSA 2.0 compliant assets under --fail-on cnsa2, got %d (stderr: %s)", cnsaOKCode, stderr.String())
 	}
 
 	// 4. Summary subcommand

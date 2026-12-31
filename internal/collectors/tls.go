@@ -52,8 +52,9 @@ func (c *TLSCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 		minVerRaw := source.GetString(a.Data, "minTlsVersion")
 		enabled := source.GetStringSlice(a.Data, "enabledFeatures")
 		custom := source.GetStringSlice(a.Data, "customFeatures")
+		pqKex := catalog.NormalizePostQuantumKeyExchange(source.GetString(a.Data, "postQuantumKeyExchange"))
 
-		c.emitSSLPolicy(b, ref, source.ShortResourceName(ref), a.Location, profile, minVerRaw, enabled, custom, false, HierarchyProps(a))
+		c.emitSSLPolicy(b, ref, source.ShortResourceName(ref), a.Location, profile, minVerRaw, pqKex, enabled, custom, false, HierarchyProps(a))
 	}
 
 	for _, a := range assets {
@@ -89,6 +90,7 @@ func (c *TLSCollector) Collect(assets []source.RawAsset, b *cbom.Builder) error 
 				"global",
 				"COMPATIBLE",
 				"TLS_1_0",
+				"DEFAULT",
 				nil,
 				nil,
 				true,
@@ -151,6 +153,7 @@ func (c *TLSCollector) collectServerTLSPolicy(a source.RawAsset, b *cbom.Builder
 	props := []cdx.Property{
 		{Name: cbom.PropAssetType, Value: assetTypeServerTLSPolicy},
 		{Name: cbom.PropQuantumStatus, Value: qStatus},
+		{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
 		{Name: "gcp:tls:allow-open", Value: fmt.Sprintf("%t", allowOpen)},
 		{Name: "gcp:tls:mtls", Value: fmt.Sprintf("%t", hasMTLS)},
 		{Name: "gcp:tls:server-cert-configured", Value: fmt.Sprintf("%t", hasServerCert)},
@@ -196,6 +199,7 @@ func (c *TLSCollector) collectClientTLSPolicy(a source.RawAsset, b *cbom.Builder
 	props := []cdx.Property{
 		{Name: cbom.PropAssetType, Value: assetTypeClientTLSPolicy},
 		{Name: cbom.PropQuantumStatus, Value: catalog.QuantumStatusVulnerable},
+		{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
 		{Name: "gcp:tls:mtls", Value: fmt.Sprintf("%t", hasClientCert)},
 		{Name: "gcp:tls:server-validation-ca-count", Value: fmt.Sprintf("%d", caCount)},
 	}
@@ -223,12 +227,13 @@ func (c *TLSCollector) collectClientTLSPolicy(a source.RawAsset, b *cbom.Builder
 
 func (c *TLSCollector) emitSSLPolicy(
 	b *cbom.Builder,
-	bomRef, name, location, profile, minVerRaw string,
+	bomRef, name, location, profile, minVerRaw, pqKex string,
 	enabledFeatures, customFeatures []string,
 	isImplicit bool,
 	extraProps []cdx.Property,
 ) {
 	normVer := catalog.NormalizeTLSVersion(minVerRaw)
+	pqKex = catalog.NormalizePostQuantumKeyExchange(pqKex)
 	suites := catalog.ExpandSSLPolicyCiphers(profile, minVerRaw, enabledFeatures, customFeatures)
 
 	cdxSuites := make([]cdx.CipherSuite, 0, len(suites))
@@ -241,18 +246,31 @@ func (c *TLSCollector) emitSSLPolicy(
 		cdxSuites = append(cdxSuites, cs)
 	}
 
-	// Classical TLS 1.2/1.3 handshakes without hybrid PQC KEM remain quantum-vulnerable;
 	// TLS < 1.2 or CBC suites are flagged weak-or-deprecated.
+	// Enforced TLS 1.3 without deferred PQC KEX uses X25519MLKEM768 (quantum-safe),
+	// whereas TLS 1.2 fallback or DEFERRED PQC KEX remains quantum-vulnerable.
+	// Cloud Load Balancer TLS uses X25519MLKEM768 / TLS_AES_128_GCM_SHA256 rather
+	// than CNSA 2.0 (ML-KEM-1024 / AES-256), so CNSA 2.0 readiness is non-compliant.
 	qStatus := catalog.QuantumStatusVulnerable
-	if catalog.IsLegacyTLS(minVerRaw, suites) {
+	var pqcKexRef string
+	switch {
+	case catalog.IsLegacyTLS(minVerRaw, suites):
 		qStatus = catalog.QuantumStatusWeak
+	case normVer == "1.3" && pqKex != "DEFERRED":
+		qStatus = catalog.QuantumStatusSafe
+		pqcKexRef = b.EnsureAlgorithm(catalog.HybridTLSPQCKEXSpec())
 	}
 
 	props := []cdx.Property{
 		{Name: cbom.PropAssetType, Value: assetTypeSSLPolicy},
 		{Name: cbom.PropQuantumStatus, Value: qStatus},
+		{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
 		{Name: "gcp:tls:profile", Value: strings.ToUpper(profile)},
 		{Name: "gcp:tls:min-version", Value: normVer},
+		{Name: "gcp:tls:post-quantum-key-exchange", Value: pqKex},
+	}
+	if pqcKexRef != "" {
+		props = append(props, cdx.Property{Name: "gcp:tls:pqc-kex-algorithm", Value: "X25519MLKEM768"})
 	}
 	if location != "" {
 		props = append(props, cdx.Property{Name: "gcp:location", Value: location})
@@ -276,4 +294,7 @@ func (c *TLSCollector) emitSSLPolicy(
 		},
 		Properties: &props,
 	})
+	if pqcKexRef != "" {
+		b.AddDependency(bomRef, pqcKexRef)
+	}
 }

@@ -15,6 +15,26 @@ func TestRenderHTMLTufteReportAndEscaping(t *testing.T) {
 	b := cbom.NewBuilder()
 	b.EnsureAlgorithm(catalog.LookupKMSAlgorithm("GOOGLE_SYMMETRIC_ENCRYPTION"))
 	b.EnsureAlgorithm(catalog.LookupKMSAlgorithm("RSA_SIGN_PSS_2048_SHA256"))
+	b.UpsertComponent(cdx.Component{
+		BOMRef: "//compute.googleapis.com/projects/proj-a/global/sslPolicies/pqc-tls13",
+		Type:   cdx.ComponentTypeCryptographicAsset,
+		Name:   "pqc-tls13",
+		CryptoProperties: &cdx.CryptoProperties{
+			AssetType: cdx.CryptoAssetTypeProtocol,
+			ProtocolProperties: &cdx.CryptoProtocolProperties{
+				Type:    cdx.CryptoProtocolTypeTLS,
+				Version: "1.3",
+			},
+		},
+		Properties: &[]cdx.Property{
+			{Name: cbom.PropAssetType, Value: "compute.googleapis.com/SslPolicy"},
+			{Name: cbom.PropQuantumStatus, Value: catalog.QuantumStatusSafe},
+			{Name: cbom.PropCNSA2Status, Value: catalog.CNSA2StatusNonCompliant},
+			{Name: "gcp:tls:profile", Value: "RESTRICTED"},
+			{Name: "gcp:tls:post-quantum-key-exchange", Value: "ENABLED"},
+			{Name: "gcp:project", Value: "proj-a"},
+		},
+	})
 
 	keyRef := "//cloudkms.googleapis.com/projects/proj-a/locations/us-central1/keyRings/ring-a/cryptoKeys/data-key"
 	b.UpsertComponent(cdx.Component{
@@ -118,6 +138,9 @@ func TestRenderHTMLTufteReportAndEscaping(t *testing.T) {
 		"dot-inactive",
 		"90d",
 		"AES-256-GCM",
+		"CNSA 2.0",
+		"compliant",
+		"RESTRICTED, pqcKex=ENABLED",
 		"proj-a",
 		"&lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt;",
 		".table-wrap.wide {\n    clear: both;",
