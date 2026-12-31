@@ -1,0 +1,24 @@
+.github/ISSUE_TEMPLATE/bug_report.yml
+  h_bbcf7730ff5268 1-47
+.github/ISSUE_TEMPLATE/config.yml
+  h_bbcf7730ff5268 1-5
+.github/ISSUE_TEMPLATE/feature_request.yml
+  h_bbcf7730ff5268 1-24
+.github/pull_request_template.md
+  h_bbcf7730ff5268 1-16
+CODE_OF_CONDUCT.md
+  h_bbcf7730ff5268 1-128
+SECURITY.md
+  h_bbcf7730ff5268 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d665ec8a1c77eadbd82abc3811687cda27a7a9e7",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
