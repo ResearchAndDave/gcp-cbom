@@ -1,0 +1,50 @@
+README.md
+  h_bbcf7730ff5268 12,15,17,25,27,102,105-107,151-155,158-159,161,168-170,177-188
+cmd/gcp-cbom/main.go
+  h_bbcf7730ff5268 87,236,350-354,356
+cmd/gcp-cbom/main_test.go
+  h_bbcf7730ff5268 140,147-168
+docs/sample-report.html
+  h_bbcf7730ff5268 360-361,397,400-403,453,473,494-495,497,508,522,534,546,558,570,582,594,811,821,831,865,898,920,932,953-961,980-1015
+internal/catalog/algorithms.go
+  h_bbcf7730ff5268 20-23,41,52,59,66,73,80,87,94,126,132,138,144,152,158,164,170,174-185,187,189-194,199,205,211,224,228,233-248,267,295,306,318,380,394,415-430
+internal/catalog/catalog_test.go
+  h_bbcf7730ff5268 67-112
+internal/catalog/tls.go
+  h_bbcf7730ff5268 165-178
+internal/cbom/builder.go
+  h_bbcf7730ff5268 18,79-81
+internal/collectors/collectors_test.go
+  h_bbcf7730ff5268 66-68,79-81,532-589
+internal/collectors/kms.go
+  h_bbcf7730ff5268 33,63,104,110-112,120-122,165
+internal/collectors/pki.go
+  h_bbcf7730ff5268 180,200,226,253,266-269
+internal/collectors/sql.go
+  h_bbcf7730ff5268 68
+internal/collectors/tls.go
+  h_bbcf7730ff5268 55,57,93,156,202,230,236,250-253,255-257,259-261,267,270-273,297-299
+internal/collectors/vpn.go
+  h_bbcf7730ff5268 44
+internal/report/html.go
+  h_bbcf7730ff5268 63-64,317,327-328,861-864,919-929
+internal/report/html_test.go
+  h_bbcf7730ff5268 18-37,141-143
+internal/report/summary.go
+  h_bbcf7730ff5268 51-53,76-80,169-177,253-273,314-331,335,356-365,432-436
+internal/report/summary_test.go
+  h_bbcf7730ff5268 116-117,124-239
+internal/report/tufte.html.tmpl
+  h_bbcf7730ff5268 400-403,476-477,479,490,504,679
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc8c7b361b2118ce20e56cc003e43de0bcd0df89",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
