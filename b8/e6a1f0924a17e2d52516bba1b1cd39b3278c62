@@ -1,0 +1,26 @@
+cmd/gcp-cbom/main_test.go
+  h_bbcf7730ff5268 202-219
+internal/catalog/catalog_test.go
+  h_bbcf7730ff5268 113-267
+internal/catalog/classify.go
+  h_bbcf7730ff5268 1-243
+internal/cbom/builder.go
+  h_bbcf7730ff5268 19,112,323-324,330-337,342,346-351,356-415
+internal/cbom/cbom_test.go
+  h_bbcf7730ff5268 130-241
+internal/cbom/merge.go
+  h_bbcf7730ff5268 4-8,10,14-15,26-29,32-36,52,55-149
+internal/report/html.go
+  h_bbcf7730ff5268 376,379,410,430,907-913
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b8e6a1f0924a17e2d52516bba1b1cd39b3278c62",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
