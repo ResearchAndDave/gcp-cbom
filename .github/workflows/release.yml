@@ -23,6 +23,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Install Z3 SMT solver
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends z3 && z3 --version
+
       - name: Check formatting
         run: |
           unformatted="$(gofmt -l .)"
@@ -36,6 +39,8 @@ jobs:
         run: go vet ./...
 
       - name: Test
+        env:
+          REQUIRE_Z3: "1"
         run: go test -race -count=1 ./...
 
       - name: Build cross-platform archives
