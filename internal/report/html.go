@@ -373,9 +373,10 @@ func BuildHTMLReportData(bom *cdx.BOM, sum Summary, opts HTMLOptions) HTMLReport
 				days += "d"
 			}
 			qStatus := statusOrDefault(cbom.GetProperty(c, cbom.PropQuantumStatus))
+			projOrSource := projectOrSource(c)
 			data.Certificates = append(data.Certificates, CertRow{
 				Name:        c.Name,
-				Project:     dashIfEmpty(cbom.GetProperty(c, "gcp:project")),
+				Project:     projOrSource,
 				Role:        role,
 				Subject:     subj,
 				Issuer:      iss,
@@ -406,7 +407,7 @@ func BuildHTMLReportData(bom *cdx.BOM, sum Summary, opts HTMLOptions) HTMLReport
 			qStatus := statusOrDefault(cbom.GetProperty(c, cbom.PropQuantumStatus))
 			data.Protocols = append(data.Protocols, ProtocolRow{
 				Name:        c.Name,
-				Project:     dashIfEmpty(cbom.GetProperty(c, "gcp:project")),
+				Project:     projectOrSource(c),
 				Service:     shortServiceName(assetType),
 				Type:        pType,
 				Version:     pVer,
@@ -426,7 +427,7 @@ func BuildHTMLReportData(bom *cdx.BOM, sum Summary, opts HTMLOptions) HTMLReport
 			Name:      c.Name,
 			Type:      string(c.Type),
 			AssetType: dashIfEmpty(cbom.GetProperty(c, cbom.PropAssetType)),
-			Project:   dashIfEmpty(cbom.GetProperty(c, "gcp:project")),
+			Project:   projectOrSource(c),
 			Status:    dashIfEmpty(cbom.GetProperty(c, cbom.PropQuantumStatus)),
 		})
 	}
@@ -901,6 +902,13 @@ func dashIfEmpty(s string) string {
 		return "—"
 	}
 	return s
+}
+
+func projectOrSource(c cdx.Component) string {
+	if p := cbom.GetProperty(c, "gcp:project"); strings.TrimSpace(p) != "" {
+		return p
+	}
+	return dashIfEmpty(cbom.GetProperty(c, cbom.PropSource))
 }
 
 func statusClass(s string) string {

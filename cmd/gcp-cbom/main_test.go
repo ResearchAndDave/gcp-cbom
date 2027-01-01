@@ -199,6 +199,24 @@ func TestCLIScanSummaryMergeAndGate(t *testing.T) {
 	if !foundWorkload {
 		t.Fatalf("merged CBOM missing workload component")
 	}
+	for _, c := range *mergedBOM.Components {
+		if c.BOMRef == "alg:aes-256-gcm" {
+			if c.CryptoProperties == nil || c.CryptoProperties.AlgorithmProperties == nil || c.CryptoProperties.AlgorithmProperties.NistQuantumSecurityLevel == nil {
+				t.Fatalf("expected merged alg:aes-256-gcm to preserve NistQuantumSecurityLevel")
+			}
+			if cbom.GetProperty(c, cbom.PropCNSA2Status) != "compliant" {
+				t.Fatalf("expected merged alg:aes-256-gcm cnsa2-status=compliant, got %q", cbom.GetProperty(c, cbom.PropCNSA2Status))
+			}
+		}
+		if c.BOMRef == "container:payment-api:openssl-conf" {
+			if cbom.GetProperty(c, cbom.PropCNSA2Status) != "non-compliant" {
+				t.Fatalf("expected merged workload TLS component cnsa2-status=non-compliant, got %q", cbom.GetProperty(c, cbom.PropCNSA2Status))
+			}
+			if cbom.GetProperty(c, cbom.PropSource) == "" {
+				t.Fatalf("expected merged workload component to carry gcp:cbom:source")
+			}
+		}
+	}
 
 	// 6. Report subcommand
 	standaloneHTML := filepath.Join(tmpDir, "standalone-report.html")

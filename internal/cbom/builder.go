@@ -16,6 +16,7 @@ const (
 
 	PropQuantumStatus = "gcp:cbom:quantum-status"
 	PropCNSA2Status   = "gcp:cbom:cnsa2-status"
+	PropSource        = "gcp:cbom:source"
 	PropAssetType     = "gcp:asset-type"
 )
 
@@ -108,9 +109,7 @@ func (b *Builder) UpsertComponent(c cdx.Component) {
 	if existing, exists := b.components[c.BOMRef]; exists && !b.stubRefs[c.BOMRef] {
 		mergedProps := mergeProperties(existing.Properties, c.Properties)
 		c.Properties = mergedProps
-		if c.CryptoProperties == nil && existing.CryptoProperties != nil {
-			c.CryptoProperties = existing.CryptoProperties
-		}
+		c.CryptoProperties = mergeCryptoProperties(existing.CryptoProperties, c.CryptoProperties)
 		if c.Description == "" {
 			c.Description = existing.Description
 		}
@@ -321,22 +320,97 @@ func mergeProperties(a, b *[]cdx.Property) *[]cdx.Property {
 		return nil
 	}
 	seen := make(map[string]cdx.Property)
+	qStatus := ""
+	cnsa2Status := ""
 	addAll := func(ps *[]cdx.Property) {
 		if ps == nil {
 			return
 		}
 		for _, p := range *ps {
-			seen[p.Name+"\x00"+p.Value] = p
+			switch p.Name {
+			case PropQuantumStatus:
+				qStatus = catalog.WorstQuantumStatus(qStatus, p.Value)
+			case PropCNSA2Status:
+				cnsa2Status = catalog.WorstCNSA2Status(cnsa2Status, p.Value)
+			default:
+				seen[p.Name+"\x00"+p.Value] = p
+			}
 		}
 	}
 	addAll(a)
 	addAll(b)
-	out := make([]cdx.Property, 0, len(seen))
+	out := make([]cdx.Property, 0, len(seen)+2)
 	for _, p := range seen {
 		out = append(out, p)
 	}
+	if qStatus != "" {
+		out = append(out, cdx.Property{Name: PropQuantumStatus, Value: qStatus})
+	}
+	if cnsa2Status != "" {
+		out = append(out, cdx.Property{Name: PropCNSA2Status, Value: cnsa2Status})
+	}
 	sortProperties(&out)
 	return &out
+}
+
+func mergeCryptoProperties(existing, incoming *cdx.CryptoProperties) *cdx.CryptoProperties {
+	if existing == nil {
+		return incoming
+	}
+	if incoming == nil {
+		return existing
+	}
+	merged := *incoming
+	if merged.AssetType == "" {
+		merged.AssetType = existing.AssetType
+	}
+	if merged.OID == "" {
+		merged.OID = existing.OID
+	}
+	if merged.AlgorithmProperties != nil && existing.AlgorithmProperties != nil {
+		ap := *merged.AlgorithmProperties
+		ex := existing.AlgorithmProperties
+		if ap.Primitive == "" {
+			ap.Primitive = ex.Primitive
+		}
+		if ap.ParameterSetIdentifier == "" {
+			ap.ParameterSetIdentifier = ex.ParameterSetIdentifier
+		}
+		if ap.AlgorithmFamily == "" {
+			ap.AlgorithmFamily = ex.AlgorithmFamily
+		}
+		if ap.Curve == "" {
+			ap.Curve = ex.Curve
+		}
+		if ap.Mode == "" {
+			ap.Mode = ex.Mode
+		}
+		if ap.Padding == "" {
+			ap.Padding = ex.Padding
+		}
+		if ap.CryptoFunctions == nil {
+			ap.CryptoFunctions = ex.CryptoFunctions
+		}
+		if ap.ClassicalSecurityLevel == nil {
+			ap.ClassicalSecurityLevel = ex.ClassicalSecurityLevel
+		}
+		if ap.NistQuantumSecurityLevel == nil {
+			ap.NistQuantumSecurityLevel = ex.NistQuantumSecurityLevel
+		}
+		merged.AlgorithmProperties = &ap
+	} else if merged.AlgorithmProperties == nil {
+		merged.AlgorithmProperties = existing.AlgorithmProperties
+	}
+	if merged.CertificateProperties == nil {
+		merged.CertificateProperties = existing.CertificateProperties
+	}
+	if merged.RelatedCryptoMaterialProperties == nil {
+		merged.RelatedCryptoMaterialProperties = existing.RelatedCryptoMaterialProperties
+	}
+	if merged.ProtocolProperties == nil {
+		merged.ProtocolProperties = existing.ProtocolProperties
+	}
+	return &merged
 }
 
 func sortProperties(ps *[]cdx.Property) {
