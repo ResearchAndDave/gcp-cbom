@@ -17,6 +17,9 @@ func requireZ3(t *testing.T) string {
 	t.Helper()
 	path, err := exec.LookPath("z3")
 	if err != nil {
+		if os.Getenv("REQUIRE_Z3") == "1" || os.Getenv("CI") == "true" {
+			t.Fatalf("z3 SMT solver required (CI/REQUIRE_Z3=1) but not found in PATH: %v", err)
+		}
 		t.Skip("z3 SMT solver not installed in PATH; skipping formal SMT verification")
 	}
 	return path
