@@ -1,0 +1,16 @@
+.github/workflows/release.yml
+  h_bbcf7730ff5268 26-28,42-43
+SECURITY.md
+  h_bbcf7730ff5268 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aa3c21991ccc3fea562c94fcae6e0941d4c880fc",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
