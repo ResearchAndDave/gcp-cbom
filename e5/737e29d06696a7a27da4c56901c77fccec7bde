@@ -1,0 +1,14 @@
+README.md
+  h_bbcf7730ff5268 112-118,202-209,213-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5737e29d06696a7a27da4c56901c77fccec7bde",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
