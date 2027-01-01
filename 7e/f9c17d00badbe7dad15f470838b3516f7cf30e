@@ -1,0 +1,16 @@
+.github/workflows/ci.yml
+  h_bbcf7730ff5268 32-34,48-49,52-56
+internal/catalog/formal_z3_test.go
+  h_bbcf7730ff5268 20-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ef9c17d00badbe7dad15f470838b3516f7cf30e",
+  "prompts": {},
+  "humans": {
+    "h_bbcf7730ff5268": {
+      "author": "David Hodge <dave@proteanfalcon.com>"
+    }
+  }
+}
