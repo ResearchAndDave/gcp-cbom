@@ -110,3 +110,158 @@ func TestCNSA2ReadinessAndTLSPQCKEX(t *testing.T) {
 		t.Fatalf("deferred postQuantumKeyExchange = %q, want DEFERRED", got)
 	}
 }
+
+func TestClassifyExternalCryptoComponent(t *testing.T) {
+	cases := []struct {
+		name      string
+		comp      cdx.Component
+		wantQ     string
+		wantCNSA2 string
+	}{
+		{
+			name: "RSA-2048",
+			comp: cdx.Component{
+				Name: "RSA-2048",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					AlgorithmProperties: &cdx.CryptoAlgorithmProperties{
+						AlgorithmFamily:        "RSA",
+						ParameterSetIdentifier: "2048",
+					},
+				},
+			},
+			wantQ: QuantumStatusVulnerable, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "RSA-1024 weak",
+			comp: cdx.Component{
+				Name: "RSA-1024",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					AlgorithmProperties: &cdx.CryptoAlgorithmProperties{
+						AlgorithmFamily:        "RSA",
+						ParameterSetIdentifier: "1024",
+					},
+				},
+			},
+			wantQ: QuantumStatusWeak, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "SHA-1 OID",
+			comp: cdx.Component{
+				Name: "SHA1",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					OID:       "1.3.14.3.2.26",
+				},
+			},
+			wantQ: QuantumStatusWeak, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "SHA-384 OID",
+			comp: cdx.Component{
+				Name: "SHA-384",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					OID:       "2.16.840.1.101.3.4.2.2",
+				},
+			},
+			wantQ: QuantumStatusSafe, wantCNSA2: CNSA2StatusCompliant,
+		},
+		{
+			name: "AES-256-GCM",
+			comp: cdx.Component{
+				Name: "AES-256-GCM",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					AlgorithmProperties: &cdx.CryptoAlgorithmProperties{
+						AlgorithmFamily:        "AES",
+						ParameterSetIdentifier: "256",
+						Mode:                   cdx.CryptoAlgorithmModeGCM,
+					},
+				},
+			},
+			wantQ: QuantumStatusSafe, wantCNSA2: CNSA2StatusCompliant,
+		},
+		{
+			name: "AES-128-GCM",
+			comp: cdx.Component{
+				Name: "AES-128-GCM",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					AlgorithmProperties: &cdx.CryptoAlgorithmProperties{
+						AlgorithmFamily:        "AES",
+						ParameterSetIdentifier: "128",
+						Mode:                   cdx.CryptoAlgorithmModeGCM,
+					},
+				},
+			},
+			wantQ: QuantumStatusSafe, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "ML-DSA-65",
+			comp: cdx.Component{
+				Name: "ML-DSA-65",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+				},
+			},
+			wantQ: QuantumStatusSafe, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "ML-DSA-87",
+			comp: cdx.Component{
+				Name: "ML-DSA-87",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+				},
+			},
+			wantQ: QuantumStatusSafe, wantCNSA2: CNSA2StatusCompliant,
+		},
+		{
+			name: "ML-KEM-1024",
+			comp: cdx.Component{
+				Name: "ML-KEM-1024",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+				},
+			},
+			wantQ: QuantumStatusSafe, wantCNSA2: CNSA2StatusCompliant,
+		},
+		{
+			name: "TLS 1.1",
+			comp: cdx.Component{
+				Name: "nginx-tls",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeProtocol,
+					ProtocolProperties: &cdx.CryptoProtocolProperties{
+						Type:    cdx.CryptoProtocolTypeTLS,
+						Version: "1.1",
+					},
+				},
+			},
+			wantQ: QuantumStatusWeak, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "TLS 1.3 classical",
+			comp: cdx.Component{
+				Name: "openssl-tls",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeProtocol,
+					ProtocolProperties: &cdx.CryptoProtocolProperties{
+						Type:    cdx.CryptoProtocolTypeTLS,
+						Version: "1.3",
+					},
+				},
+			},
+			wantQ: QuantumStatusVulnerable, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+	}
+
+	for _, tc := range cases {
+		gotQ, gotC := ClassifyCryptoComponent(tc.comp)
+		if gotQ != tc.wantQ || gotC != tc.wantCNSA2 {
+			t.Fatalf("%s: got (%q, %q), want (%q, %q)", tc.name, gotQ, gotC, tc.wantQ, tc.wantCNSA2)
+		}
+	}
+}

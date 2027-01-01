@@ -127,3 +127,115 @@ func TestResolveProjectIDs(t *testing.T) {
 		t.Fatalf("expected preserved project-number, got %q", GetProperty(c, "gcp:project-number"))
 	}
 }
+
+func TestMergeEnrichesExternalCBOMAndPreservesRichCryptoProps(t *testing.T) {
+	bGCP := NewBuilder()
+	bGCP.EnsureAlgorithm(catalog.LookupKMSAlgorithm("GOOGLE_SYMMETRIC_ENCRYPTION"))
+
+	// External cbomkit-theia-like BOM with sparse alg:aes-256-gcm, RSA-2048 key, expired X.509 cert, and TLS 1.3 protocol
+	extBOM := &cdx.BOM{
+		BOMFormat:   cdx.BOMFormat,
+		SpecVersion: cdx.SpecVersion1_6,
+		Metadata: &cdx.Metadata{
+			Component: &cdx.Component{
+				Type: cdx.ComponentTypeApplication,
+				Name: "my-workload-repo",
+			},
+		},
+		Components: &[]cdx.Component{
+			{
+				BOMRef: "alg:aes-256-gcm",
+				Type:   cdx.ComponentTypeCryptographicAsset,
+				Name:   "AES-256-GCM",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					AlgorithmProperties: &cdx.CryptoAlgorithmProperties{
+						Primitive:              cdx.CryptoPrimitiveAE,
+						ParameterSetIdentifier: "256",
+						Mode:                   cdx.CryptoAlgorithmModeGCM,
+					},
+				},
+			},
+			{
+				BOMRef: "ext:alg:rsa-2048",
+				Type:   cdx.ComponentTypeCryptographicAsset,
+				Name:   "RSA-2048",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					AlgorithmProperties: &cdx.CryptoAlgorithmProperties{
+						AlgorithmFamily:        "RSA",
+						ParameterSetIdentifier: "2048",
+					},
+				},
+			},
+			{
+				BOMRef: "ext:key:signing",
+				Type:   cdx.ComponentTypeCryptographicAsset,
+				Name:   "app-signing.key",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeRelatedCryptoMaterial,
+					RelatedCryptoMaterialProperties: &cdx.RelatedCryptoMaterialProperties{
+						Type:         cdx.RelatedCryptoMaterialTypePrivateKey,
+						AlgorithmRef: cdx.BOMReference("ext:alg:rsa-2048"),
+					},
+				},
+			},
+			{
+				BOMRef: "ext:cert:expired",
+				Type:   cdx.ComponentTypeCryptographicAsset,
+				Name:   "server.crt",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeCertificate,
+					CertificateProperties: &cdx.CertificateProperties{
+						SubjectName:           "CN=workload.local",
+						NotValidAfter:         "2020-01-01T00:00:00Z",
+						SignatureAlgorithmRef: cdx.BOMReference("ext:alg:rsa-2048"),
+					},
+				},
+			},
+			{
+				BOMRef: "ext:tls:nginx",
+				Type:   cdx.ComponentTypeCryptographicAsset,
+				Name:   "nginx-ssl",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeProtocol,
+					ProtocolProperties: &cdx.CryptoProtocolProperties{
+						Type:    cdx.CryptoProtocolTypeTLS,
+						Version: "1.1",
+					},
+				},
+			},
+		},
+	}
+
+	merged := Merge([]*cdx.BOM{bGCP.Build("organizations/999", "test"), extBOM}, "unified-cbom", "test")
+	comps := make(map[string]cdx.Component)
+	for _, c := range *merged.Components {
+		comps[c.BOMRef] = c
+	}
+
+	// Shared alg:aes-256-gcm must keep GCP OID and NistQuantumSecurityLevel despite sparse second component.
+	aes := comps["alg:aes-256-gcm"]
+	if aes.CryptoProperties.OID != "2.16.840.1.101.3.4.1.46" || aes.CryptoProperties.AlgorithmProperties.NistQuantumSecurityLevel == nil || *aes.CryptoProperties.AlgorithmProperties.NistQuantumSecurityLevel != 1 {
+		t.Fatalf("sparse external alg overwrote GCP cryptoProperties: %+v", aes.CryptoProperties)
+	}
+	if GetProperty(aes, PropCNSA2Status) != catalog.CNSA2StatusCompliant {
+		t.Fatalf("expected alg:aes-256-gcm CNSA2Status=compliant, got %q", GetProperty(aes, PropCNSA2Status))
+	}
+
+	// External components should get gcp:cbom:source and enriched statuses + expiry.
+	key := comps["ext:key:signing"]
+	if GetProperty(key, PropSource) != "my-workload-repo" || GetProperty(key, PropQuantumStatus) != catalog.QuantumStatusVulnerable || GetProperty(key, PropCNSA2Status) != catalog.CNSA2StatusNonCompliant {
+		t.Fatalf("unexpected enriched external key props: %+v", key.Properties)
+	}
+
+	cert := comps["ext:cert:expired"]
+	if GetProperty(cert, "gcp:cert:expired") != "true" || GetProperty(cert, PropQuantumStatus) != catalog.QuantumStatusVulnerable {
+		t.Fatalf("unexpected enriched external cert props: %+v", cert.Properties)
+	}
+
+	tls := comps["ext:tls:nginx"]
+	if GetProperty(tls, PropQuantumStatus) != catalog.QuantumStatusWeak || GetProperty(tls, PropCNSA2Status) != catalog.CNSA2StatusNonCompliant {
+		t.Fatalf("unexpected enriched external TLS props: %+v", tls.Properties)
+	}
+}
