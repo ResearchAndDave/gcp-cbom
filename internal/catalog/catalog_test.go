@@ -256,6 +256,42 @@ func TestClassifyExternalCryptoComponent(t *testing.T) {
 			},
 			wantQ: QuantumStatusVulnerable, wantCNSA2: CNSA2StatusNonCompliant,
 		},
+		{
+			name: "RSA-4096-SHA512 without param not misclassified as 512-bit",
+			comp: cdx.Component{
+				Name: "RSA-4096-SHA512",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+				},
+			},
+			wantQ: QuantumStatusVulnerable, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "ECDSA P-192 weak",
+			comp: cdx.Component{
+				Name: "ECDSA secp192r1",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+					AlgorithmProperties: &cdx.CryptoAlgorithmProperties{
+						Curve: "P-192",
+					},
+				},
+			},
+			wantQ: QuantumStatusWeak, wantCNSA2: CNSA2StatusNonCompliant,
+		},
+		{
+			name: "gcp:cbom:algorithm-family DSA fallback",
+			comp: cdx.Component{
+				Name: "legacy-sig",
+				CryptoProperties: &cdx.CryptoProperties{
+					AssetType: cdx.CryptoAssetTypeAlgorithm,
+				},
+				Properties: &[]cdx.Property{
+					{Name: "gcp:cbom:algorithm-family", Value: "DSA"},
+				},
+			},
+			wantQ: QuantumStatusWeak, wantCNSA2: CNSA2StatusNonCompliant,
+		},
 	}
 
 	for _, tc := range cases {

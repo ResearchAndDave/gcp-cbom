@@ -14,10 +14,12 @@ import (
 const (
 	CycloneDX16Schema = "http://cyclonedx.org/schema/bom-1.6.schema.json"
 
-	PropQuantumStatus = "gcp:cbom:quantum-status"
-	PropCNSA2Status   = "gcp:cbom:cnsa2-status"
-	PropSource        = "gcp:cbom:source"
-	PropAssetType     = "gcp:asset-type"
+	PropQuantumStatus    = "gcp:cbom:quantum-status"
+	PropCNSA2Status      = "gcp:cbom:cnsa2-status"
+	PropAlgorithmFamily  = "gcp:cbom:algorithm-family"
+	PropCertSerialNumber = "gcp:cert:serial-number"
+	PropSource           = "gcp:cbom:source"
+	PropAssetType        = "gcp:asset-type"
 )
 
 // Builder accumulates CycloneDX 1.6 cryptographic components and dependency edges
@@ -57,7 +59,6 @@ func (b *Builder) EnsureAlgorithm(spec catalog.AlgorithmSpec) string {
 	algProps := &cdx.CryptoAlgorithmProperties{
 		Primitive:              spec.Primitive,
 		ParameterSetIdentifier: spec.ParameterSetIdentifier,
-		AlgorithmFamily:        spec.AlgorithmFamily,
 		Curve:                  spec.Curve,
 		Mode:                   spec.Mode,
 		Padding:                spec.Padding,
@@ -74,6 +75,9 @@ func (b *Builder) EnsureAlgorithm(spec catalog.AlgorithmSpec) string {
 	algProps.NistQuantumSecurityLevel = &q
 
 	var props []cdx.Property
+	if spec.AlgorithmFamily != "" {
+		props = append(props, cdx.Property{Name: PropAlgorithmFamily, Value: spec.AlgorithmFamily})
+	}
 	if spec.QuantumStatus != "" {
 		props = append(props, cdx.Property{Name: PropQuantumStatus, Value: spec.QuantumStatus})
 	}
@@ -265,6 +269,7 @@ func EncodeJSON(bom *cdx.BOM, w io.Writer) error {
 	if out.JSONSchema == "" {
 		out.JSONSchema = CycloneDX16Schema
 	}
+	out.Components = sanitizeComponentsForCycloneDX16(bom.Components)
 	enc := cdx.NewBOMEncoder(w, cdx.BOMFileFormatJSON).
 		SetPretty(true).
 		SetEscapeHTML(false)
@@ -272,6 +277,62 @@ func EncodeJSON(bom *cdx.BOM, w io.Writer) error {
 		return fmt.Errorf("encode CycloneDX 1.6 JSON: %w", err)
 	}
 	return nil
+}
+
+// sanitizeComponentsForCycloneDX16 shallow-clones components and strips CycloneDX 1.7-only
+// cryptoProperties fields into gcp:* properties so output strictly validates against bom-1.6.schema.json.
+func sanitizeComponentsForCycloneDX16(in *[]cdx.Component) *[]cdx.Component {
+	if in == nil {
+		return nil
+	}
+	out := make([]cdx.Component, len(*in))
+	copy(out, *in)
+	for i := range out {
+		cp := out[i].CryptoProperties
+		if cp == nil {
+			continue
+		}
+		needAlg := cp.AlgorithmProperties != nil && (cp.AlgorithmProperties.AlgorithmFamily != "" || cp.AlgorithmProperties.EllipticCurve != "")
+		needCert := cp.CertificateProperties != nil && cp.CertificateProperties.SerialNumber != ""
+		if !needAlg && !needCert {
+			continue
+		}
+		cpCopy := *cp
+		var propsCopy []cdx.Property
+		if out[i].Properties != nil {
+			propsCopy = append(propsCopy, *out[i].Properties...)
+			out[i].Properties = &propsCopy
+		}
+		if needAlg {
+			apCopy := *cpCopy.AlgorithmProperties
+			if apCopy.AlgorithmFamily != "" {
+				if GetProperty(out[i], PropAlgorithmFamily) == "" {
+					SetProperty(&out[i], PropAlgorithmFamily, apCopy.AlgorithmFamily)
+				}
+				apCopy.AlgorithmFamily = ""
+			}
+			if apCopy.EllipticCurve != "" {
+				if apCopy.Curve == "" {
+					apCopy.Curve = apCopy.EllipticCurve
+				}
+				apCopy.EllipticCurve = ""
+			}
+			cpCopy.AlgorithmProperties = &apCopy
+		}
+		if needCert {
+			certCopy := *cpCopy.CertificateProperties
+			if certCopy.SerialNumber != "" {
+				if GetProperty(out[i], PropCertSerialNumber) == "" {
+					SetProperty(&out[i], PropCertSerialNumber, certCopy.SerialNumber)
+				}
+				certCopy.SerialNumber = ""
+			}
+			cpCopy.CertificateProperties = &certCopy
+		}
+		sortProperties(out[i].Properties)
+		out[i].CryptoProperties = &cpCopy
+	}
+	return &out
 }
 
 // DecodeJSON reads a CycloneDX JSON document into a BOM struct.

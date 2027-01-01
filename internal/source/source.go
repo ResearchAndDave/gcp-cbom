@@ -183,7 +183,7 @@ func NormalizeKMSRef(ref string) string {
 		return ""
 	}
 	if strings.HasPrefix(ref, "//cloudkms.googleapis.com/") {
-		return ref
+		return "//cloudkms.googleapis.com/" + strings.TrimLeft(strings.TrimPrefix(ref, "//cloudkms.googleapis.com/"), "/")
 	}
 	for _, prefix := range []string{
 		"https://cloudkms.googleapis.com/v1/",
@@ -191,10 +191,10 @@ func NormalizeKMSRef(ref string) string {
 		"https://cloudkms.googleapis.com/v1beta1/",
 	} {
 		if strings.HasPrefix(ref, prefix) {
-			return "//cloudkms.googleapis.com/" + strings.TrimPrefix(ref, prefix)
+			return "//cloudkms.googleapis.com/" + strings.TrimLeft(strings.TrimPrefix(ref, prefix), "/")
 		}
 	}
-	ref = strings.TrimPrefix(ref, "/")
+	ref = strings.TrimLeft(ref, "/")
 	return "//cloudkms.googleapis.com/" + ref
 }
 
@@ -217,7 +217,7 @@ func NormalizeComputeRef(ref string) string {
 		return ""
 	}
 	if strings.HasPrefix(ref, "//compute.googleapis.com/") {
-		return ref
+		return "//compute.googleapis.com/" + strings.TrimLeft(strings.TrimPrefix(ref, "//compute.googleapis.com/"), "/")
 	}
 	for _, prefix := range []string{
 		"https://www.googleapis.com/compute/v1/",
@@ -226,13 +226,13 @@ func NormalizeComputeRef(ref string) string {
 		"https://compute.googleapis.com/compute/beta/",
 	} {
 		if strings.HasPrefix(ref, prefix) {
-			return "//compute.googleapis.com/" + strings.TrimPrefix(ref, prefix)
+			return "//compute.googleapis.com/" + strings.TrimLeft(strings.TrimPrefix(ref, prefix), "/")
 		}
 	}
 	if idx := strings.Index(ref, "projects/"); idx >= 0 {
 		return "//compute.googleapis.com/" + ref[idx:]
 	}
-	ref = strings.TrimPrefix(ref, "/")
+	ref = strings.TrimLeft(ref, "/")
 	return "//compute.googleapis.com/" + ref
 }
 

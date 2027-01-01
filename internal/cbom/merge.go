@@ -3,6 +3,7 @@ package cbom
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -54,8 +55,15 @@ func Merge(boms []*cdx.BOM, scopeName, toolVersion string) *cdx.BOM {
 }
 
 func (b *Builder) enrichMergedCrypto() {
+	sortedRefs := make([]string, 0, len(b.components))
+	for ref := range b.components {
+		sortedRefs = append(sortedRefs, ref)
+	}
+	sort.Strings(sortedRefs)
+
 	// Pass 1: Classify algorithms and protocols lacking PQC / CNSA 2.0 metadata.
-	for ref, comp := range b.components {
+	for _, ref := range sortedRefs {
+		comp := b.components[ref]
 		if comp.CryptoProperties == nil {
 			continue
 		}
@@ -67,51 +75,67 @@ func (b *Builder) enrichMergedCrypto() {
 		}
 	}
 
-	// Pass 2: Propagate status onto related-crypto-material (keys/secrets) from linked algorithms.
-	for ref, comp := range b.components {
-		if comp.CryptoProperties == nil || comp.CryptoProperties.AssetType != cdx.CryptoAssetTypeRelatedCryptoMaterial {
-			continue
-		}
-		var refs []string
-		if mat := comp.CryptoProperties.RelatedCryptoMaterialProperties; mat != nil && mat.AlgorithmRef != "" {
-			refs = append(refs, string(mat.AlgorithmRef))
-		}
-		for target := range b.deps[ref] {
-			refs = append(refs, target)
-		}
-		q, cnsa := b.worstReferencedStatus(refs)
-		stampMissingStatus(&comp, q, cnsa)
-		b.components[ref] = comp
-	}
-
-	// Pass 3: Propagate status and expiry checks onto X.509 certificates.
+	// Pass 2: Stamp certificate expiry properties upfront and propagate statuses
+	// across keys, certificates, and dependency edges until reaching a fixed point.
 	now := b.nowFunc().UTC()
-	for ref, comp := range b.components {
+	for _, ref := range sortedRefs {
+		comp := b.components[ref]
 		if comp.CryptoProperties == nil || comp.CryptoProperties.AssetType != cdx.CryptoAssetTypeCertificate {
 			continue
 		}
-		var refs []string
-		if cp := comp.CryptoProperties.CertificateProperties; cp != nil {
-			if cp.SignatureAlgorithmRef != "" {
-				refs = append(refs, string(cp.SignatureAlgorithmRef))
+		if cp := comp.CryptoProperties.CertificateProperties; cp != nil && cp.NotValidAfter != "" && GetProperty(comp, "gcp:cert:expired") == "" {
+			if exp, err := parseTimestamp(cp.NotValidAfter); err == nil {
+				daysLeft := int(math.Floor(exp.UTC().Sub(now).Hours() / 24))
+				SetProperty(&comp, "gcp:cert:expired", fmt.Sprintf("%t", now.After(exp.UTC())))
+				SetProperty(&comp, "gcp:cert:days-until-expiry", fmt.Sprintf("%d", daysLeft))
+				b.components[ref] = comp
 			}
-			if cp.SubjectPublicKeyRef != "" {
-				refs = append(refs, string(cp.SubjectPublicKeyRef))
+		}
+	}
+
+	maxIters := len(sortedRefs) + 2
+	for iter := 0; iter < maxIters; iter++ {
+		changed := false
+		for _, ref := range sortedRefs {
+			comp := b.components[ref]
+			if comp.CryptoProperties == nil {
+				continue
 			}
-			if cp.NotValidAfter != "" && GetProperty(comp, "gcp:cert:expired") == "" {
-				if exp, err := parseTimestamp(cp.NotValidAfter); err == nil {
-					daysLeft := int(math.Floor(exp.UTC().Sub(now).Hours() / 24))
-					SetProperty(&comp, "gcp:cert:expired", fmt.Sprintf("%t", now.After(exp.UTC())))
-					SetProperty(&comp, "gcp:cert:days-until-expiry", fmt.Sprintf("%d", daysLeft))
+			var refs []string
+			switch comp.CryptoProperties.AssetType {
+			case cdx.CryptoAssetTypeRelatedCryptoMaterial:
+				if mat := comp.CryptoProperties.RelatedCryptoMaterialProperties; mat != nil && mat.AlgorithmRef != "" {
+					refs = append(refs, string(mat.AlgorithmRef))
 				}
+			case cdx.CryptoAssetTypeCertificate:
+				if cp := comp.CryptoProperties.CertificateProperties; cp != nil {
+					if cp.SignatureAlgorithmRef != "" {
+						refs = append(refs, string(cp.SignatureAlgorithmRef))
+					}
+					if cp.SubjectPublicKeyRef != "" {
+						refs = append(refs, string(cp.SubjectPublicKeyRef))
+					}
+				}
+			default:
+				continue
+			}
+			if depTargets := b.deps[ref]; len(depTargets) > 0 {
+				sortedTargets := make([]string, 0, len(depTargets))
+				for target := range depTargets {
+					sortedTargets = append(sortedTargets, target)
+				}
+				sort.Strings(sortedTargets)
+				refs = append(refs, sortedTargets...)
+			}
+			q, cnsa := b.worstReferencedStatus(refs)
+			if stampMissingStatus(&comp, q, cnsa) {
+				b.components[ref] = comp
+				changed = true
 			}
 		}
-		for target := range b.deps[ref] {
-			refs = append(refs, target)
+		if !changed {
+			break
 		}
-		q, cnsa := b.worstReferencedStatus(refs)
-		stampMissingStatus(&comp, q, cnsa)
-		b.components[ref] = comp
 	}
 }
 
@@ -132,13 +156,17 @@ func (b *Builder) worstReferencedStatus(refs []string) (string, string) {
 	return qWorst, cnsaWorst
 }
 
-func stampMissingStatus(comp *cdx.Component, q, cnsa string) {
+func stampMissingStatus(comp *cdx.Component, q, cnsa string) bool {
+	changed := false
 	if existingQ := GetProperty(*comp, PropQuantumStatus); (existingQ == "" || existingQ == catalog.QuantumStatusUnknown) && q != "" && q != catalog.QuantumStatusUnknown {
 		SetProperty(comp, PropQuantumStatus, q)
+		changed = true
 	}
 	if existingC := GetProperty(*comp, PropCNSA2Status); (existingC == "" || existingC == catalog.CNSA2StatusUnknown) && cnsa != "" && cnsa != catalog.CNSA2StatusUnknown {
 		SetProperty(comp, PropCNSA2Status, cnsa)
+		changed = true
 	}
+	return changed
 }
 
 func parseTimestamp(raw string) (time.Time, error) {

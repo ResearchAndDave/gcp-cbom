@@ -48,12 +48,16 @@ func ClassifyCryptoComponent(c cdx.Component) (quantumStatus, cnsa2Status string
 	}
 	switch c.CryptoProperties.AssetType {
 	case cdx.CryptoAssetTypeAlgorithm:
-		return classifyAlgorithmComponent(c)
+		quantumStatus, cnsa2Status = classifyAlgorithmComponent(c)
 	case cdx.CryptoAssetTypeProtocol:
-		return classifyProtocolComponent(c)
+		quantumStatus, cnsa2Status = classifyProtocolComponent(c)
 	default:
 		return QuantumStatusUnknown, CNSA2StatusUnknown
 	}
+	if cnsa2Status == CNSA2StatusCompliant && quantumStatus != QuantumStatusSafe {
+		cnsa2Status = CNSA2StatusNonCompliant
+	}
+	return quantumStatus, cnsa2Status
 }
 
 func classifyAlgorithmComponent(c cdx.Component) (string, string) {
@@ -70,7 +74,7 @@ func classifyAlgorithmComponent(c cdx.Component) (string, string) {
 	var prim cdx.CryptoPrimitive
 
 	if ap != nil {
-		parts = append(parts, ap.AlgorithmFamily, ap.ParameterSetIdentifier, ap.Curve, string(ap.Mode))
+		parts = append(parts, ap.AlgorithmFamily, ap.ParameterSetIdentifier, ap.Curve, ap.EllipticCurve, string(ap.Mode))
 		mode = ap.Mode
 		param = ap.ParameterSetIdentifier
 		family = ap.AlgorithmFamily
@@ -81,6 +85,15 @@ func classifyAlgorithmComponent(c cdx.Component) (string, string) {
 		if ap.NistQuantumSecurityLevel != nil {
 			nistLevel = *ap.NistQuantumSecurityLevel
 			hasNist = true
+		}
+	}
+	if family == "" && c.Properties != nil {
+		for _, p := range *c.Properties {
+			if p.Name == "gcp:cbom:algorithm-family" && p.Value != "" {
+				family = p.Value
+				parts = append(parts, family)
+				break
+			}
 		}
 	}
 
@@ -95,6 +108,14 @@ func classifyAlgorithmComponent(c cdx.Component) (string, string) {
 	}
 	if isClassicalDSA(upper, family) {
 		return QuantumStatusWeak, CNSA2StatusNonCompliant
+	}
+	if hasAnyToken(upper, "P-192", "P192", "SECP192", "SECP192R1", "PRIME192", "PRIME192V1", "P-160", "SECP160") {
+		return QuantumStatusWeak, CNSA2StatusNonCompliant
+	}
+	if strings.Contains(upper, "ECDSA") || strings.Contains(upper, "ECDH") || strings.Contains(strings.ToUpper(family), "EC") {
+		if bits := extractKeyBits(upper, param); bits > 0 && bits < 224 {
+			return QuantumStatusWeak, CNSA2StatusNonCompliant
+		}
 	}
 	if strings.Contains(upper, "RSA") {
 		if bits := extractKeyBits(upper, param); bits > 0 && bits < 2048 {
@@ -233,9 +254,18 @@ func extractKeyBits(upper, param string) int {
 	if n, err := strconv.Atoi(strings.TrimSpace(param)); err == nil && n > 0 {
 		return n
 	}
-	for _, candidate := range []int{512, 768, 1024, 1536, 2048, 3072, 4096} {
+	clean := upper
+	for _, hashTok := range []string{
+		"SHA-512", "SHA512", "SHA_512",
+		"SHA-384", "SHA384", "SHA_384",
+		"SHA-256", "SHA256", "SHA_256",
+		"SHA-224", "SHA224", "SHA_224",
+	} {
+		clean = strings.ReplaceAll(clean, hashTok, "")
+	}
+	for _, candidate := range []int{4096, 3072, 2048, 1536, 1024, 768, 512, 384, 256, 224, 192, 160, 128} {
 		s := strconv.Itoa(candidate)
-		if strings.Contains(upper, s) {
+		if strings.Contains(clean, s) {
 			return candidate
 		}
 	}

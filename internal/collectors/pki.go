@@ -182,7 +182,6 @@ func emitX509Certificate(
 	if parsed != nil {
 		certProps.SubjectName = parsed.Subject.String()
 		certProps.IssuerName = parsed.Issuer.String()
-		certProps.SerialNumber = parsed.SerialNumber.Text(16)
 		certProps.NotValidBefore = parsed.NotBefore.UTC().Format(time.RFC3339)
 		certProps.NotValidAfter = parsed.NotAfter.UTC().Format(time.RFC3339)
 
@@ -229,6 +228,7 @@ func emitX509Certificate(
 		daysLeft := int(math.Floor(parsed.NotAfter.UTC().Sub(now).Hours() / 24))
 		props = append(props,
 			cdx.Property{Name: "gcp:cert:pem-available", Value: "true"},
+			cdx.Property{Name: cbom.PropCertSerialNumber, Value: parsed.SerialNumber.Text(16)},
 			cdx.Property{Name: "gcp:cert:expired", Value: fmt.Sprintf("%t", now.After(parsed.NotAfter.UTC()))},
 			cdx.Property{Name: "gcp:cert:days-until-expiry", Value: fmt.Sprintf("%d", daysLeft)},
 		)
