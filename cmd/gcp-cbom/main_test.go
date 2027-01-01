@@ -11,6 +11,7 @@ import (
 
 	"github.com/ResearchAndDave/gcp-cbom/internal/cbom"
 	"github.com/ResearchAndDave/gcp-cbom/internal/collectors"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 func TestCLIScanSummaryMergeAndGate(t *testing.T) {
@@ -47,6 +48,9 @@ func TestCLIScanSummaryMergeAndGate(t *testing.T) {
 	bom, err := readBOM(outCBOM, nil)
 	if err != nil {
 		t.Fatalf("readBOM failed: %v", err)
+	}
+	if err := cbom.ValidateGraph(bom); err != nil {
+		t.Fatalf("ValidateGraph failed: %v", err)
 	}
 	if bom.BOMFormat != "CycloneDX" {
 		t.Fatalf("unexpected bomFormat: %s", bom.BOMFormat)
@@ -190,6 +194,11 @@ func TestCLIScanSummaryMergeAndGate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("readBOM merged failed: %v", err)
 	}
+	if err := cbom.ValidateGraph(mergedBOM); err != nil {
+		t.Fatalf("ValidateGraph(mergedBOM) failed: %v", err)
+	}
+	assertJSONMatchesCycloneDX16Schema(t, mustReadFile(t, outCBOM))
+	assertJSONMatchesCycloneDX16Schema(t, mustReadFile(t, mergedPath))
 	foundWorkload := false
 	for _, c := range *mergedBOM.Components {
 		if c.BOMRef == "container:payment-api:openssl-conf" {
@@ -253,4 +262,39 @@ func mustReadFile(t *testing.T, path string) []byte {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return b
+}
+
+func assertJSONMatchesCycloneDX16Schema(t *testing.T, raw []byte) {
+	t.Helper()
+	schemaDir := filepath.Join("..", "..", "internal", "cbom", "testdata", "schema")
+	compiler := jsonschema.NewCompiler()
+	for _, f := range []struct {
+		file string
+		urls []string
+	}{
+		{"spdx.schema.json", []string{"spdx.schema.json", "http://cyclonedx.org/schema/spdx.schema.json"}},
+		{"jsf-0.82.schemax.json", []string{"jsf-0.82.schema.json", "http://cyclonedx.org/schema/jsf-0.82.schema.json", "jsf-0.82.schemax.json"}},
+		{"bom-1.6.schema.json", []string{"bom-1.6.schema.json", cbom.CycloneDX16Schema}},
+	} {
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(mustReadFile(t, filepath.Join(schemaDir, f.file))))
+		if err != nil {
+			t.Fatalf("unmarshal schema %s: %v", f.file, err)
+		}
+		for _, u := range f.urls {
+			if err := compiler.AddResource(u, doc); err != nil {
+				t.Fatalf("register schema %s: %v", u, err)
+			}
+		}
+	}
+	schema, err := compiler.Compile(cbom.CycloneDX16Schema)
+	if err != nil {
+		t.Fatalf("compile CycloneDX 1.6 schema: %v", err)
+	}
+	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("unmarshal JSON instance: %v", err)
+	}
+	if err := schema.Validate(inst); err != nil {
+		t.Fatalf("CycloneDX 1.6 schema validation failed: %v", err)
+	}
 }

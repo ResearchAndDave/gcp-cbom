@@ -37,13 +37,15 @@ func NewCAIExportSource(scope, gcsBaseURI, quotaProject string, cleanup bool, lo
 	}
 }
 
+const defaultCleanupTimeout = 2 * time.Minute
+
 // BuildExportRunPrefix constructs a collision-free per-run GCS object prefix and full gs:// URI.
 func BuildExportRunPrefix(baseURI, runID string) (bucket, runPrefix, fullURI string, err error) {
 	bucket, basePrefix, ok := ParseGCSURI(baseURI)
 	if !ok {
 		return "", "", "", fmt.Errorf("invalid GCS export URI %q (expected gs://bucket[/prefix])", baseURI)
 	}
-	cleanRun := strings.TrimSpace(runID)
+	cleanRun := sanitizeRunID(runID)
 	if cleanRun == "" {
 		cleanRun = time.Now().UTC().Format("20060102T150405Z") + "-" + uuid.NewString()[:8]
 	}
@@ -55,6 +57,19 @@ func BuildExportRunPrefix(baseURI, runID string) (bucket, runPrefix, fullURI str
 	}
 	fullURI = "gs://" + bucket + "/" + runPrefix
 	return bucket, runPrefix, fullURI, nil
+}
+
+func sanitizeRunID(raw string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(raw) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+			b.WriteRune(r)
+		case r == '/' || r == '\\':
+			b.WriteByte('-')
+		}
+	}
+	return strings.Trim(b.String(), "-.")
 }
 
 // Fetch triggers ExportAssets, awaits completion, streams the resulting GCS shards, and optionally cleans up.
@@ -98,6 +113,19 @@ func (s *CAIExportSource) Fetch(ctx context.Context, opts FetchOptions) ([]RawAs
 	if err != nil {
 		return nil, stats, wrapAuthErr("start CAI ExportAssets", s.scope, err)
 	}
+	if s.cleanup {
+		defer func() {
+			if ctx.Err() != nil && s.logOut != nil {
+				fmt.Fprintf(s.logOut, "export interrupted (%v); cleaning up %s...\n", ctx.Err(), fullURI)
+			}
+			cleanCtx, cancel := context.WithTimeout(context.Background(), defaultCleanupTimeout)
+			defer cancel()
+			if cErr := cleanupGCSPrefix(cleanCtx, bucket, runPrefix, s.quotaProject); cErr != nil && s.logOut != nil {
+				fmt.Fprintf(s.logOut, "warning: cleanup of %s failed: %v\n", fullURI, cErr)
+			}
+		}()
+	}
+
 	if _, err := op.Wait(ctx); err != nil {
 		return nil, stats, wrapAuthErr("wait for CAI ExportAssets", s.scope, err)
 	}
@@ -106,19 +134,12 @@ func (s *CAIExportSource) Fetch(ctx context.Context, opts FetchOptions) ([]RawAs
 		fmt.Fprintf(s.logOut, "CAI export finished; streaming shards from %s...\n", fullURI)
 	}
 
-	if s.cleanup {
-		defer func() {
-			if cErr := cleanupGCSPrefix(context.Background(), bucket, runPrefix, s.quotaProject); cErr != nil && s.logOut != nil {
-				fmt.Fprintf(s.logOut, "warning: cleanup of %s failed: %v\n", fullURI, cErr)
-			}
-		}()
-	}
-
 	return NewGCSSource(fullURI, s.quotaProject).Fetch(ctx, opts)
 }
 
 func cleanupGCSPrefix(ctx context.Context, bucket, prefix, quotaProject string) error {
-	if prefix == "" {
+	trimmed := strings.Trim(prefix, "/")
+	if trimmed == "" {
 		return errors.New("refusing to clean up empty GCS prefix")
 	}
 	client, err := storage.NewClient(ctx, quotaClientOptions(quotaProject)...)
@@ -129,17 +150,34 @@ func cleanupGCSPrefix(ctx context.Context, bucket, prefix, quotaProject string) 
 
 	bkt := client.Bucket(bucket)
 	it := bkt.Objects(ctx, &storage.Query{Prefix: prefix})
+	return deleteMatchingObjects(
+		func() (string, error) {
+			attrs, err := it.Next()
+			if err != nil {
+				return "", err
+			}
+			return attrs.Name, nil
+		},
+		func(name string) error {
+			return bkt.Object(name).Delete(ctx)
+		},
+	)
+}
+
+func deleteMatchingObjects(next func() (string, error), del func(name string) error) error {
+	var errs []error
 	for {
-		attrs, err := it.Next()
+		name, err := next()
 		if err == iterator.Done {
 			break
 		}
 		if err != nil {
-			return err
+			errs = append(errs, err)
+			break
 		}
-		if err := bkt.Object(attrs.Name).Delete(ctx); err != nil {
-			return err
+		if dErr := del(name); dErr != nil && !errors.Is(dErr, storage.ErrObjectNotExist) {
+			errs = append(errs, fmt.Errorf("delete %s: %w", name, dErr))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }

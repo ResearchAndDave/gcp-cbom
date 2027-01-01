@@ -25,7 +25,7 @@ Before opening a pull request, run the exact checks enforced by [`.github/workfl
 # 1. Enforce gofmt formatting (must produce no output)
 test -z "$(gofmt -l .)"
 
-# 2. Static analysis & race-enabled test suite
+# 2. Static analysis & race-enabled test suite (includes CycloneDX 1.6 schema & rapid property tests)
 go vet ./...
 go test -race -count=1 ./...
 
@@ -37,6 +37,21 @@ go build -o bin/gcp-cbom ./cmd/gcp-cbom
   --html /tmp/ci-report.html \
   --summary
 ```
+
+## Formal Verification & Fuzzing
+
+- **Z3 SMT policy & live-catalog proofs** (install [`z3`](https://github.com/Z3Prover/z3) on `PATH`):
+  ```bash
+  z3 formal/policy.smt2
+  go test -race -v ./internal/catalog -run TestFormalZ3
+  ```
+- **Native Go fuzzing targets** (run directly without polluting the workspace cache):
+  ```bash
+  go test ./internal/catalog    -fuzz=FuzzClassifyCryptoComponent    -fuzztime=10s -test.fuzzcachedir=/tmp/gcp-cbom-fuzz
+  go test ./internal/source     -fuzz=FuzzStreamNDJSONOrArray        -fuzztime=10s -test.fuzzcachedir=/tmp/gcp-cbom-fuzz
+  go test ./internal/collectors -fuzz=FuzzParseFirstX509PEM          -fuzztime=10s -test.fuzzcachedir=/tmp/gcp-cbom-fuzz
+  go test ./internal/report     -fuzz=FuzzDecodeSummarizeRenderHTML  -fuzztime=10s -test.fuzzcachedir=/tmp/gcp-cbom-fuzz
+  ```
 
 ## Design & Data Hygiene Guidelines
 
