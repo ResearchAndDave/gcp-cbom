@@ -109,6 +109,13 @@ go build -o bin/gcp-cbom ./cmd/gcp-cbom
 ./bin/gcp-cbom merge -o unified-cbom.json gcp-cbom.json testdata/workload_cbom.json
 ```
 
+### Merging & Enriching Workload CBOMs
+
+When combining infrastructure scans with application or container CBOMs (`cbomkit-theia`, `cdxgen`, `cryptoscan`), `gcp-cbom merge` automatically enriches external cryptographic components that lack PQC or compliance tags:
+* Classifies external `algorithm` and `protocol` components (OIDs, key lengths, modes, TLS/IKE profiles, and `gcp:cbom:algorithm-family`) with `gcp:cbom:quantum-status` and `gcp:cbom:cnsa2-status`.
+* Stamps `gcp:cbom:source` attribution and X.509 expiry metadata (`gcp:cert:expired`, `gcp:cert:days-until-expiry`) when `notValidAfter` is present.
+* Runs deterministic fixed-point risk propagation across multi-hop key, certificate, and `dependencies` chains while stripping CycloneDX 1.7-only fields into `gcp:*` properties for strict CycloneDX 1.6 schema conformance.
+
 ---
 
 ## Sample Report
@@ -192,11 +199,22 @@ Findings (9):
 
 ---
 
-## Running Tests
+## Verification & Formal Guarantees
+
+Every pull request and release is verified against multiple assurance layers (see [`CONTRIBUTING.md`](CONTRIBUTING.md) for full local commands):
+
+* **CycloneDX 1.6 Schema & Graph Integrity:** Outputs are validated offline against the official OWASP [`bom-1.6.schema.json`](internal/cbom/testdata/schema/bom-1.6.schema.json) schema (mapping 1.7-only fields such as `algorithmFamily` and certificate `serialNumber` cleanly into `gcp:*` properties), and `cbom.ValidateGraph` enforces unique canonically sorted `bom-ref`s, sorted properties, and closed dependency/crypto references.
+* **Z3 SMT Policy & Catalog Proofs:** [`formal/policy.smt2`](formal/policy.smt2) proves 6 join-semilattice and classification invariants (`WorstQuantumStatus` / `WorstCNSA2Status` associativity/commutativity/idempotency/absorption, broken-primitive dominance, and `CNSA2Compliant => QuantumSafe`), and `TestFormalZ3LiveCatalogSoundness` checks every live KMS and TLS catalog entry via `z3`.
+* **Property-Based Testing (`rapid`):** Randomized property tests verify builder order-invariance, merge commutativity and fixed-point convergence across cycles/multi-hop chains, idempotent resource-reference normalization, GCS export prefix safety, `Summarize` accounting, and HTML escaping.
+* **Native Go Fuzzing:** Four fuzz targets (`FuzzClassifyCryptoComponent`, `FuzzStreamNDJSONOrArray`, `FuzzParseFirstX509PEM`, and `FuzzDecodeSummarizeRenderHTML`) stress-test classification, CAI NDJSON/JSON array ingestion, X.509 PEM parsing, and CycloneDX decoding/report rendering.
 
 ```bash
 go vet ./...
-go test -race -v ./...
+go test -race -count=1 ./...
+
+# Optional Z3 SMT proofs (requires z3 on PATH)
+z3 formal/policy.smt2
+go test -race -v ./internal/catalog -run TestFormalZ3
 ```
 
 ---
